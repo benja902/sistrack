@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_roles
@@ -43,6 +43,7 @@ def get_client(request: Request) -> GeminiClient:
 async def explain_traceability(
     prepared: Annotated[tuple, Depends(prepare_traceability)],
     client: Annotated[GeminiClient, Depends(get_client)],
+    background_tasks: BackgroundTasks,
 ):
     body, user_id, context = prepared
     return await execute_ai(
@@ -53,6 +54,7 @@ async def explain_traceability(
         body.context_type,
         body.context_id,
         "RF-IA-01",
+        background_tasks=background_tasks,
     )
 
 
@@ -60,10 +62,12 @@ async def explain_traceability(
 async def analyze_difference(
     prepared: Annotated[tuple, Depends(prepare_difference)],
     client: Annotated[GeminiClient, Depends(get_client)],
+    background_tasks: BackgroundTasks,
 ):
     body, user_id, context = prepared
     return await execute_ai(
-        client, context, DifferenceResponse, user_id, "dispatch", body.dispatch_id, "RF-IA-02"
+        client, context, DifferenceResponse, user_id, "dispatch", body.dispatch_id, "RF-IA-02",
+        background_tasks=background_tasks,
     )
 
 
@@ -71,6 +75,7 @@ async def analyze_difference(
 async def query_context(
     prepared: Annotated[tuple, Depends(prepare_query)],
     client: Annotated[GeminiClient, Depends(get_client)],
+    background_tasks: BackgroundTasks,
 ):
     body, user_id, context = prepared
     return await execute_ai(
@@ -82,4 +87,5 @@ async def query_context(
         body.context_id,
         "RF-IA-03",
         body.question,
+        background_tasks=background_tasks,
     )

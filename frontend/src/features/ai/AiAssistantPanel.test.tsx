@@ -35,7 +35,7 @@ function mount(role = 'ADMINISTRADOR', contextType: AiContextType = 'dispatch') 
       <AiAssistantPanel contextType={contextType} contextId={contextId} contextLabel="DES-TEST" revision={revision} dispatchId={contextId} explain />
     </QueryClientProvider></AuthContext.Provider>
   }
-  return { ...render(view()), view }
+  return { ...render(view()), view, client }
 }
 
 beforeEach(() => {
@@ -163,18 +163,24 @@ describe('AiAssistantPanel', () => {
     expect(screen.queryByRole('button', { name: 'Consultar' })).not.toBeInTheDocument()
   })
 
-  it('reinicia respuestas al cambiar registro o revisión', async () => {
+  it('conserva respuestas tras actualizar datos y volver al registro, sin mezclarlas entre registros', async () => {
     const view = mount()
     fireEvent.change(screen.getByLabelText('Pregunta sobre este registro'), { target: { value: 'Estado' } })
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     await screen.findByText('Despacho completado.')
+    view.rerender(view.view('record-1', 2))
+    expect(screen.getByText('Despacho completado.')).toBeInTheDocument()
     view.rerender(view.view('record-2'))
     expect(screen.queryByText('Despacho completado.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Pregunta sobre este registro')).toHaveValue('')
-    fireEvent.change(screen.getByLabelText('Pregunta sobre este registro'), { target: { value: 'Estado' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
-    await screen.findByText('Despacho completado.')
-    view.rerender(view.view('record-2', 2))
+    view.rerender(view.view('record-1', 3))
+    expect(screen.getByText('Despacho completado.')).toBeInTheDocument()
+    view.unmount()
+    const reopened = render(view.view('record-1', 4))
+    expect(screen.getByText('Despacho completado.')).toBeInTheDocument()
+    reopened.unmount()
+    view.client.clear()
+    render(view.view('record-1', 5))
     expect(screen.queryByText('Despacho completado.')).not.toBeInTheDocument()
   })
 

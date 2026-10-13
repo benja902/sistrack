@@ -35,7 +35,7 @@ def gemini_response_schema(schema: type[BaseModel]) -> dict:
     """Normalize single-value literals to enum, explicitly supported by Gemini."""
     definition = schema.model_json_schema()
     # These fields describe backend execution; the model must not decide their values.
-    for name in ("fallback_used", "success", "provider_available", "error_code"):
+    for name in ("evidencia", "fallback_used", "success", "provider_available", "error_code"):
         definition["properties"].pop(name, None)
         if name in definition["required"]:
             definition["required"].remove(name)

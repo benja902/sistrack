@@ -16,6 +16,11 @@ def write_ai_log(fields: dict) -> None:
         with factory() as session:
             session.add(AiLog(**fields))
             session.commit()
-    except Exception:
+    except Exception as error:
         # Never print DB/provider exception text: it may include connection parameters.
-        logger.warning("ai_audit_unavailable")
+        sqlstate = getattr(getattr(error, "orig", None), "sqlstate", None)
+        logger.warning(
+            "ai_audit_unavailable reason=%s sqlstate=%s",
+            type(error).__name__,
+            sqlstate or "none",
+        )

@@ -79,8 +79,9 @@ convierten en fallback.
 
 Todos incluyen `evidencia`, `advertencias`, `informacion_no_disponible` y
 `fallback_used`. La evidencia es texto de hechos preparados por el backend.
-El modelo debe copiar evidencia existente; se validan referencias, estado y
-diferencia. FastAPI controla `fallback_used` y añade las limitaciones del contexto.
+El backend adjunta la evidencia original; el modelo no genera citas. Se validan
+estado, diferencia y afirmaciones causales comunes. FastAPI controla
+`fallback_used` y añade las limitaciones del contexto.
 
 Se conserva la convención del dominio: **recibido − despachado**, con `Decimal`.
 Negativo significa faltante; positivo, excedente; cero, coincidencia. La
@@ -132,8 +133,8 @@ del proveedor no es completamente determinista; el fallback sí lo es.
 ## Auditoría y UI
 
 La migración `20261002_0009` crea `ai_logs` después de `20260915_0008`.
-**Se preparó sin aplicarla a Supabase ni al entorno real.** Su aplicación es un
-paso posterior de despliegue administrado.
+Se aplicó a la base configurada para desarrollo; cada base de despliegue debe
+tener la misma migración aplicada antes de usar la auditoría.
 
 Campos: `id`, `user_id`, `rf_code`, `context_type`, `context_reference`, `model`,
 `status`, `fallback_used`, `latency_ms`, `input_tokens`, `output_tokens`, `created_at`.
@@ -142,10 +143,9 @@ rechazos controlados registran `success`; el fallback registra `fallback`.
 El schema también admite `error`, reservado para errores que no produzcan respuesta.
 No se almacenan preguntas, prompts, contextos completos, respuestas ni secretos.
 
-Se usa una sesión/transacción independiente y espera acotada de auditoría.
-Una tabla ausente o fallo del log solo emite un aviso sanitizado; nunca invalida
-la respuesta. Si la espera se agota, la escritura ya iniciada puede finalizar
-en su hilo independientemente de la respuesta.
+Se usa una sesión/transacción independiente como tarea de fondo de FastAPI,
+después de enviar la respuesta. Un fallo del log emite un aviso sanitizado con
+el tipo de error y SQLSTATE, sin exponer la conexión, y no invalida la respuesta.
 
 `AiAssistantPanel` se integra en trazabilidad y detalles de producción, despacho,
 recepción e incidencia. Muestra contexto, loading, respuesta, evidencia,
@@ -229,7 +229,7 @@ La terminal ahora muestra `ai_provider_fallback reason=<código seguro>` para
 distinguir `timeout`, `provider_http_400`, `invalid_response_schema`, contradicciones
 y otros fallos sin imprimir claves, mensajes completos del proveedor o contextos.
 `ai_audit_unavailable` corresponde únicamente a la auditoría y no explica por
-sí solo el fallo de Gemini. No se aplicó la migración de auditoría.
+sí solo el fallo de Gemini.
 
 ### Corrección de RF-IA-02 y RF-IA-03
 
@@ -240,9 +240,9 @@ obligatorio `tipo` y la solicitud indica explícitamente `operacion`.
 La validación Pydantic local conserva sus restricciones originales; tipos
 incorrectos continúan activando fallback.
 
-El prompt solicita respuestas breves y entre uno y tres hechos copiados como
-evidencia. El backend añade la evidencia completa después de validar, evitando
-que el modelo tenga que reproducir todo el historial. No se cambió el modelo,
+El prompt solicita respuestas breves y el backend añade la evidencia completa
+después de validar, evitando que el modelo tenga que reproducir citas o todo el
+historial. No se cambió el modelo,
 el timeout configurado, los parámetros de sampling ni la fórmula de diferencias.
 
 Tres comprobaciones manuales con ejemplos, sin consultar Supabase, obtuvieron
@@ -259,6 +259,10 @@ en trazabilidad, producción, despacho, recepción e incidencia. Por ejemplo,
 `IN_TRANSIT` se muestra como «En transporte», `WITH_DIFFERENCE` como «Con
 diferencia» y `OPEN`/`CLOSED` como «Abierta»/«Cerrada». La misma presentación se
 aplica a respuestas de Gemini y de respaldo, observaciones y evidencia.
+
+El panel conserva durante la sesión las últimas seis consultas por usuario y
+registro al actualizar datos o cambiar de menú. El historial está en memoria:
+se borra al cerrar sesión o recargar la página y no se envía a otra API.
 
 Las cantidades pierden únicamente los ceros decimales innecesarios: `15.500 L`
 se muestra como «15.5 L» y `4.000 ejemplares` como «4 ejemplares», sin redondear.

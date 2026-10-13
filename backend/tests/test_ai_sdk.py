@@ -169,9 +169,8 @@ def test_official_sdk_serializes_structured_output_without_sampling_or_tools(sch
     assert "responseSchema" not in config
     definition = config["responseJsonSchema"]
     assert definition["additionalProperties"] is False
-    assert not {"fallback_used", "success", "provider_available", "error_code"}.intersection(
-        definition["properties"]
-    )
+    backend_fields = {"evidencia", "fallback_used", "success", "provider_available", "error_code"}
+    assert not backend_fields.intersection(definition["properties"])
     assert definition["properties"]["tipo"]["enum"] == [schema.model_fields["tipo"].default]
     assert "const" not in definition["properties"]["tipo"]
     assert "tipo" in definition["required"]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useAuth } from '@/features/auth/useAuth'
 
@@ -15,17 +16,29 @@ type Props = {
   dispatchId?: string
 }
 
+type Exchange = { label: string; response: AiResponse }
+const MAX_EXCHANGES = 6
+
 export function AiAssistantPanel(props: Props) {
   const { user } = useAuth()
   if (user?.role.code !== 'ADMINISTRADOR') return null
-  // A remount resets mutation state and aborts requests on context/record changes.
-  return <Assistant key={`${props.contextType}:${props.contextId}:${props.revision ?? ''}`} {...props} />
+  // A data refetch changes revision without changing the record or its conversation.
+  return <Assistant key={`${user.id}:${props.contextType}:${props.contextId}`} {...props} userId={user.id} />
 }
 
-function Assistant({ contextType, contextId, contextLabel, explain, dispatchId }: Props) {
+function Assistant({ contextType, contextId, contextLabel, explain, dispatchId, userId }: Props & { userId: string }) {
   const [question, setQuestion] = useState('')
   const [validation, setValidation] = useState('')
   const controller = useRef<AbortController | null>(null)
+  const queryClient = useQueryClient()
+  const historyKey = ['ai-conversation', userId, contextType, contextId] as const
+  const { data: history = [] } = useQuery<Exchange[]>({
+    queryKey: historyKey,
+    queryFn: async () => [],
+    enabled: false,
+    initialData: [],
+    gcTime: Infinity,
+  })
   const mutation = useAiAssistant({ context_type: contextType, context_id: contextId })
 
   useEffect(() => () => controller.current?.abort(), [])
@@ -34,7 +47,14 @@ function Assistant({ contextType, contextId, contextLabel, explain, dispatchId }
     if (mutation.isPending) return
     controller.current?.abort()
     controller.current = new AbortController()
-    mutation.mutate({ action, signal: controller.current.signal })
+    const label = action.operation === 'query' ? action.question
+      : action.operation === 'explain' ? 'Explicar trazabilidad' : 'Analizar diferencias'
+    mutation.mutate({ action, signal: controller.current.signal }, {
+      onSuccess: (response) => {
+        queryClient.setQueryData<Exchange[]>(historyKey, (current = []) =>
+          [...current, { label, response }].slice(-MAX_EXCHANGES))
+      },
+    })
   }
 
   function submit(event: FormEvent) {
@@ -63,7 +83,15 @@ function Assistant({ contextType, contextId, contextLabel, explain, dispatchId }
         {validation ? <p role="alert" className="text-xs text-red-700">{validation}</p> : null}
         <button className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-60" disabled={mutation.isPending} type="submit">Consultar</button>
       </form>
-      {mutation.isPending ? <p className="mt-3 text-sm text-slate" role="status">Consultando el registro...</p> : mutation.isError ? <p className="mt-3 text-sm text-red-700" role="alert">{mutation.error.message}</p> : mutation.data ? <Result response={mutation.data} /> : null}
+      {history.length ? <div className="mt-4 space-y-3 border-t border-slate-100 pt-4" aria-label="Consultas de este registro">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate">Consultas de este registro</h3>
+        {history.map((entry, index) => <details className="rounded-lg border border-slate-200 bg-white p-3" key={`${index}-${entry.label}`} open={index === history.length - 1}>
+          <summary className="cursor-pointer text-sm font-semibold text-ink">{entry.label}</summary>
+          <Result response={entry.response} />
+        </details>)}
+      </div> : null}
+      {mutation.isPending ? <p className="mt-3 text-sm text-slate" role="status">Consultando el registro...</p> : null}
+      {mutation.isError ? <p className="mt-3 text-sm text-red-700" role="alert">{mutation.error.message}</p> : null}
     </section>
   )
 }

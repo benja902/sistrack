@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -17,7 +18,7 @@ from app.db.session import get_session
 from app.main import create_app
 from app.modules.ai import audit, context, service
 from app.modules.ai.client import GeminiClient
-from app.modules.ai.schemas import QueryRequest
+from app.modules.ai.schemas import QueryRequest, QueryResponse
 
 RECORD_ID = uuid4()
 USER_ID = uuid4()
@@ -174,6 +175,39 @@ def test_provider_cannot_set_backend_execution_flags(setup):
     }
 
 
+def test_provider_cannot_invent_evidence(setup):
+    client, app, _, logs = setup
+    response = {
+        "tipo": "consulta_contextual",
+        "respuesta": "Despacho completado.",
+        "evidencia": ["Un hecho inventado"],
+        "advertencias": [],
+        "informacion_no_disponible": [],
+    }
+    app.state.gemini_client.generate = AsyncMock(return_value=(json.dumps(response), 10, 20))
+    result = client.post(PATHS["query"], json=body("query"))
+    assert result.status_code == 200
+    assert result.json()["fallback_used"] is False
+    assert "Un hecho inventado" not in result.text
+    assert "Despacho: DES-TEST" in result.json()["evidencia"]
+    assert logs[-1]["status"] == "success"
+
+
+def test_provider_can_omit_evidence_because_backend_supplies_it(setup):
+    client, app, _, _ = setup
+    response = {
+        "tipo": "consulta_contextual",
+        "respuesta": "Despacho completado.",
+        "advertencias": [],
+        "informacion_no_disponible": [],
+    }
+    app.state.gemini_client.generate = AsyncMock(return_value=(json.dumps(response), 10, 20))
+    result = client.post(PATHS["query"], json=body("query"))
+    assert result.status_code == 200
+    assert result.json()["fallback_used"] is False
+    assert "Despacho: DES-TEST" in result.json()["evidencia"]
+
+
 def test_status_code_only_provider_error_returns_safe_diagnostic(setup):
     client, app, _, _ = setup
 
@@ -198,7 +232,6 @@ def test_status_code_only_provider_error_returns_safe_diagnostic(setup):
         "empty",
         "wrong_difference",
         "cause",
-        "evidence",
         "secret",
     ],
 )
@@ -226,8 +259,6 @@ def test_provider_failures_produce_fallback(setup, failure):
             valid["diferencia"] = "5"
         if failure == "cause":
             valid["interpretacion"] = "Se perdieron 5 litros por derrame durante el transporte."
-        if failure == "evidence":
-            valid["evidencia"] = ["Un hecho inventado"]
         if failure == "secret":
             valid["interpretacion"] = "fake-test-key"
         raw = {"invalid_json": "not json", "invalid_schema": "{}", "empty": ""}.get(
@@ -337,11 +368,12 @@ def test_out_of_domain_does_not_call_provider(setup, question):
 
 def test_audit_failure_never_breaks_response(setup, monkeypatch):
     client, _, _, _ = setup
-
-    def broken(_):
-        raise RuntimeError("table ai_logs missing")
-
-    monkeypatch.setattr(service, "write_ai_log", broken)
+    factory = MagicMock()
+    factory.return_value.__enter__.return_value.commit.side_effect = RuntimeError(
+        "table ai_logs missing"
+    )
+    monkeypatch.setattr(audit, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(service, "write_ai_log", audit.write_ai_log)
     assert client.post(PATHS["difference"], json=body("difference")).status_code == 200
 
 
@@ -446,16 +478,22 @@ def test_provider_domain_refusal_is_preserved(setup):
     assert result.json()["evidencia"] == []
 
 
-def test_slow_audit_is_bounded(setup, monkeypatch):
-    client, _, _, _ = setup
+def test_audit_runs_after_ai_response_is_ready(setup):
+    _, app, _, logs = setup
+    tasks = BackgroundTasks()
+    data = context.build_context(MagicMock(), "dispatch", RECORD_ID)
 
-    async def slow(*_):
-        await asyncio.sleep(10)
+    async def run():
+        response = await service.execute_ai(
+            app.state.gemini_client, data, QueryResponse, USER_ID, "dispatch", RECORD_ID,
+            "RF-IA-03", "¿Cuál es su estado?", background_tasks=tasks,
+        )
+        assert response.fallback_used is True
+        assert logs == []
+        await tasks()
 
-    monkeypatch.setattr(service, "run_in_threadpool", slow)
-    result = client.post(PATHS["difference"], json=body("difference"))
-    assert result.status_code == 200
-    assert result.json()["fallback_used"] is True
+    asyncio.run(run())
+    assert len(logs) == 1
 
 
 def test_exact_traceability_filter_does_not_use_fuzzy_search():

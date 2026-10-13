@@ -6,9 +6,9 @@ from decimal import Decimal
 from time import perf_counter
 from uuid import UUID
 
+from fastapi import BackgroundTasks
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from starlette.concurrency import run_in_threadpool
 
 from .audit import write_ai_log
 from .client import GeminiClient, is_transient_provider_error, provider_error_code
@@ -33,6 +33,7 @@ def fallback_reason(error: Exception) -> str:
         return "provider_network_error"
     safe_codes = {
         "ai_not_configured",
+        "invalid_response_schema",
         "unsupported_evidence",
         "missing_evidence",
         "contradictory_difference",
@@ -47,9 +48,7 @@ def fallback_reason(error: Exception) -> str:
 def validate_facts(response, context: dict) -> None:
     if isinstance(response, QueryResponse) and response.respuesta == OUT_OF_DOMAIN:
         return
-    if any(item not in context["evidencia"] for item in response.evidencia):
-        raise ValueError("unsupported_evidence")
-    if not response.evidencia:
+    if not context["evidencia"]:
         raise ValueError("missing_evidence")
     if isinstance(response, DifferenceResponse):
         expected = Decimal(context["diferencia"]) if context["diferencia"] is not None else None
@@ -101,6 +100,8 @@ async def execute_ai(
     context_id: UUID,
     rf_code: str,
     question: str = "",
+    *,
+    background_tasks: BackgroundTasks,
 ):
     start = perf_counter()
     input_tokens = output_tokens = None
@@ -122,9 +123,14 @@ async def execute_ai(
             )
             async with asyncio.timeout(client.settings.gemini_timeout_seconds):
                 raw, input_tokens, output_tokens = await client.generate(payload, schema)
-            response = schema.model_validate_json(raw)
             if redact_payload(raw, client) != raw:
                 raise ValueError("sensitive_response")
+            provider_data = json.loads(raw)
+            if not isinstance(provider_data, dict):
+                raise ValueError("invalid_response_schema")
+            # The provider does not author citations; retain only backend facts.
+            provider_data["evidencia"] = []
+            response = schema.model_validate(provider_data)
             validate_facts(response, context)
             response.fallback_used = False
             response.success = True
@@ -185,11 +191,7 @@ async def execute_ai(
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
     }
-    try:
-        async with asyncio.timeout(0.5):
-            await run_in_threadpool(write_ai_log, fields)
-    except Exception:
-        logger.warning("ai_audit_unavailable")
+    background_tasks.add_task(write_ai_log, fields)
     if provider_unavailable:
         return JSONResponse(
             status_code=503,
