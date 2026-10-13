@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context'
+import { ApiError } from '@/services/http'
 
 import { analyzeDifferences, explainTraceability, queryAiContext } from './api/ai.api'
 import { AiAssistantPanel } from './components/AiAssistantPanel'
@@ -16,6 +17,7 @@ const answer: AiQueryResponse = {
   tipo: 'consulta_contextual', respuesta: 'Despacho completado.',
   evidencia: ['Despacho: DES-TEST'], advertencias: ['Revisar el registro.'],
   informacion_no_disponible: ['Causa no determinada.'], fallback_used: true,
+  success: false, provider_available: false, error_code: 'provider_http_503',
 }
 
 function auth(role = 'ADMINISTRADOR'): AuthContextValue {
@@ -134,6 +136,25 @@ describe('AiAssistantPanel', () => {
     fireEvent.change(screen.getByLabelText('Pregunta sobre este registro'), { target: { value: 'Estado' } })
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Despacho no encontrado.')
+  })
+
+  it('muestra el respaldo completo recibido con HTTP 503', async () => {
+    vi.mocked(queryAiContext).mockRejectedValue(new ApiError(503, 'Proveedor no disponible', answer))
+    mount()
+    fireEvent.change(screen.getByLabelText('Pregunta sobre este registro'), { target: { value: 'Estado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
+    expect(await screen.findByText('Despacho completado.')).toBeInTheDocument()
+    expect(screen.getByText('Respuesta de respaldo basada en registros')).toBeInTheDocument()
+  })
+
+  it('rechaza un cuerpo HTTP 503 incompleto', async () => {
+    vi.mocked(queryAiContext).mockRejectedValue(new ApiError(503, 'Proveedor no disponible', {
+      fallback_used: true, provider_available: false,
+    }))
+    mount()
+    fireEvent.change(screen.getByLabelText('Pregunta sobre este registro'), { target: { value: 'Estado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Proveedor no disponible')
   })
 
   it('oculta el panel para roles no autorizados', () => {

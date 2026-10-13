@@ -6,11 +6,12 @@ from decimal import Decimal
 from time import perf_counter
 from uuid import UUID
 
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .audit import write_ai_log
-from .client import GeminiClient
+from .client import GeminiClient, is_transient_provider_error, provider_error_code
 from .fallback import OUT_OF_DOMAIN, fallback_response, forbidden_question, normalized
 from .schemas import DifferenceResponse, QueryResponse, TraceabilityResponse
 
@@ -25,9 +26,11 @@ def fallback_reason(error: Exception) -> str:
         return "invalid_response_schema"
     if isinstance(error, ModuleNotFoundError):
         return "sdk_missing"
-    code = getattr(error, "code", None)
-    if isinstance(code, int):
+    code = provider_error_code(error)
+    if code is not None:
         return f"provider_http_{code}"
+    if is_transient_provider_error(error):
+        return "provider_network_error"
     safe_codes = {
         "ai_not_configured",
         "unsupported_evidence",
@@ -101,6 +104,7 @@ async def execute_ai(
 ):
     start = perf_counter()
     input_tokens = output_tokens = None
+    provider_unavailable = False
     if question and forbidden_question(question):
         response = fallback_response(context, schema, question, unavailable=False)
     else:
@@ -123,6 +127,9 @@ async def execute_ai(
                 raise ValueError("sensitive_response")
             validate_facts(response, context)
             response.fallback_used = False
+            response.success = True
+            response.provider_available = True
+            response.error_code = None
             response.evidencia = (
                 []
                 if isinstance(response, QueryResponse) and response.respuesta == OUT_OF_DOMAIN
@@ -146,12 +153,24 @@ async def execute_ai(
             )
             response = schema.model_validate(response.model_dump())
         except Exception as error:
+            provider_unavailable = is_transient_provider_error(error)
+            error_code = fallback_reason(error)
             logger.warning(
-                "ai_provider_fallback reason=%s latency_ms=%s",
-                fallback_reason(error),
+                "ai_provider_fallback reason=%s model=%s latency_ms=%s fallback_used=%s",
+                error_code,
+                client.settings.gemini_model,
                 int((perf_counter() - start) * 1000),
+                True,
             )
-            response = fallback_response(context, schema, question)
+            response = fallback_response(
+                context,
+                schema,
+                question,
+                provider_available=not provider_unavailable and error_code not in {
+                    "ai_not_configured", "sdk_missing"
+                },
+                error_code=error_code,
+            )
     # Guard fallback text too, including operational free text that could contain secrets.
     response = schema.model_validate_json(redact_payload(response.model_dump_json(), client))
     fields = {
@@ -171,4 +190,9 @@ async def execute_ai(
             await run_in_threadpool(write_ai_log, fields)
     except Exception:
         logger.warning("ai_audit_unavailable")
+    if provider_unavailable:
+        return JSONResponse(
+            status_code=503,
+            content=response.model_dump(mode="json"),
+        )
     return response

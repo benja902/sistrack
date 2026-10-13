@@ -73,7 +73,15 @@ def traceability_state(context: dict) -> str:
     return max(candidates, key=lambda candidate: candidate[0])[1]
 
 
-def fallback_response(context: dict, schema: type, question: str = "", *, unavailable: bool = True):
+def fallback_response(
+    context: dict,
+    schema: type,
+    question: str = "",
+    *,
+    unavailable: bool = True,
+    provider_available: bool | None = None,
+    error_code: str | None = None,
+):
     common = {
         "evidencia": context["evidencia"],
         "advertencias": [
@@ -82,6 +90,9 @@ def fallback_response(context: dict, schema: type, question: str = "", *, unavai
         ],
         "informacion_no_disponible": context["informacion_no_disponible"],
         "fallback_used": unavailable,
+        "success": not unavailable,
+        "provider_available": not unavailable if provider_available is None else provider_available,
+        "error_code": error_code,
     }
     summary = f"Estado actual: {context['estado_actual']}. " + difference_text(
         context["diferencia"]
@@ -108,6 +119,8 @@ def fallback_response(context: dict, schema: type, question: str = "", *, unavai
             advertencias=["Consulta fuera del dominio autorizado."],
             informacion_no_disponible=[],
             fallback_used=False,
+            success=True,
+            provider_available=True,
         )
     text = normalized(question)
     if "incidencia" in text:

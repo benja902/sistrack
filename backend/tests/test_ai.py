@@ -149,6 +149,44 @@ def test_valid_response_for_every_rf(setup, operation):
     assert "fake-test-key" not in result.text
 
 
+def test_provider_cannot_set_backend_execution_flags(setup):
+    client, app, _, _ = setup
+    data = context.build_context(MagicMock(), "dispatch", RECORD_ID)
+    response = {
+        "tipo": "consulta_contextual",
+        "respuesta": "Despacho completado.",
+        "evidencia": data["evidencia"][:1],
+        "advertencias": [],
+        "informacion_no_disponible": [],
+        "fallback_used": True,
+        "success": False,
+        "provider_available": False,
+        "error_code": "provider_http_503",
+    }
+    app.state.gemini_client.generate = AsyncMock(return_value=(json.dumps(response), 10, 20))
+    result = client.post(PATHS["query"], json=body("query"))
+    assert result.status_code == 200
+    assert {key: result.json()[key] for key in (
+        "fallback_used", "success", "provider_available", "error_code"
+    )} == {
+        "fallback_used": False, "success": True,
+        "provider_available": True, "error_code": None,
+    }
+
+
+def test_status_code_only_provider_error_returns_safe_diagnostic(setup):
+    client, app, _, _ = setup
+
+    class ProviderError(Exception):
+        status_code = 503
+
+    app.state.gemini_client.generate = AsyncMock(side_effect=ProviderError("private detail"))
+    result = client.post(PATHS["difference"], json=body("difference"))
+    assert result.status_code == 503
+    assert result.json()["error_code"] == "provider_http_503"
+    assert "private detail" not in result.text
+
+
 @pytest.mark.parametrize(
     "failure",
     [
@@ -197,9 +235,13 @@ def test_provider_failures_produce_fallback(setup, failure):
         )
         app.state.gemini_client.generate = AsyncMock(return_value=(raw, None, None))
     response = client.post(PATHS["difference"], json=body("difference"))
-    assert response.status_code == 200
+    assert response.status_code == (503 if failure == "timeout" else 200)
     data = response.json()
     assert data["fallback_used"] is True
+    if failure == "timeout":
+        assert data["success"] is False
+        assert data["provider_available"] is False
+        assert data["error_code"] == "timeout"
     assert Decimal(data["diferencia"]) == Decimal("-5")
     assert "faltante de 5" in data["interpretacion"]
     assert "derrame" not in response.text

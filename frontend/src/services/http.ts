@@ -6,6 +6,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly body?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -21,13 +22,16 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
   if (!response.ok) {
     let message = `La solicitud a la API falló con estado ${response.status}.`
+    let body: unknown
     try {
-      const body = await response.json() as { detail?: string }
-      if (body.detail) message = body.detail
+      body = await response.json()
+      if (typeof body === 'object' && body && 'detail' in body && typeof body.detail === 'string') {
+        message = body.detail
+      }
     } catch {
       // Keep the status-based message when the API does not return JSON.
     }
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, body)
   }
 
   return response.json() as Promise<T>

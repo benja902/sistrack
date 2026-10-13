@@ -17,22 +17,24 @@ Instalar dependencias backend actualizadas: `pip install -e ".[dev]"` desde
 `backend`, o `pip install -r requirements.txt` para el despliegue desde la raíz.
 Se utiliza el SDK oficial `google-genai>=1.75,<2.0` (validado con 1.75.0).
 
-El cliente envía `response_json_schema=schema.model_json_schema()` para preservar
-los nombres de los campos JSON Schema. No convierte los modelos a `response_schema`
+El cliente envía `response_json_schema` desde el esquema Pydantic, excluyendo los
+indicadores de ejecución que controla el backend. No convierte los modelos a `response_schema`
 legacy: esa conversión enviaba `additional_properties`, rechazado por la API con 400.
 
 Variables exclusivas del backend:
 
 ```dotenv
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_TIMEOUT_SECONDS=5
+GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_TIMEOUT_SECONDS=15
 ```
 
 Configurar mediante Settings en `backend/.env` o variables del proceso. Una key
 ausente activa fallback; no impide iniciar la aplicación. No se configura
 `temperature`, `top_p` ni `top_k`. Se usa un cliente compartido por aplicación,
-la API asíncrona del SDK, structured output y un timeout total sin reintentos.
+la API asíncrona del SDK, structured output y hasta tres intentos ante errores
+transitorios, con espera exponencial y un límite total de 15 segundos. Si no
+queda tiempo suficiente para otro intento, se entrega el respaldo determinista.
 El cliente se cierra en el lifespan de FastAPI.
 
 La API key no llega al frontend ni se devuelve en errores/logs. Se almacena como
@@ -217,7 +219,7 @@ Se corrigió el HTTP 400 causado por la conversión del schema legacy. Una
 comprobación manual con datos ficticios contra Gemini confirmó JSON válido y
 validación factual correcta; no consultó Supabase. Esa comprobación tardó unos
 5,2 segundos. Los tests siguen utilizando mocks y transporte simulado: la última
-ejecución dirigida de `test_ai.py` y `test_ai_sdk.py` obtuvo **60 passed**.
+ejecución dirigida de `test_ai.py` y `test_ai_sdk.py` se verifica con pytest.
 
 Si persiste el fallback por timeout, se puede configurar
 `GEMINI_TIMEOUT_SECONDS=15` en `backend/.env` y reiniciar FastAPI. Este diagnóstico

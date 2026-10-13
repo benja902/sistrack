@@ -11,9 +11,9 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias="GEMINI_API_KEY")
-    gemini_model: str = Field(default="gemini-3.5-flash-lite", validation_alias="GEMINI_MODEL")
+    gemini_model: str = Field(default="gemini-3.1-flash-lite", validation_alias="GEMINI_MODEL")
     gemini_timeout_seconds: float = Field(
-        default=5, gt=0, le=60, validation_alias="GEMINI_TIMEOUT_SECONDS"
+        default=15, gt=0, le=60, validation_alias="GEMINI_TIMEOUT_SECONDS"
     )
     app_env: str = Field(default="development", validation_alias="APP_ENV")
     api_v1_prefix: str = Field(default="/api/v1", validation_alias="API_V1_PREFIX")

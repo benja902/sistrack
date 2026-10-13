@@ -7,6 +7,9 @@ type AiResponseBase = {
   advertencias: string[]
   informacion_no_disponible: string[]
   fallback_used: boolean
+  success: boolean
+  provider_available: boolean
+  error_code: string | null
 }
 
 export type AiTraceabilityResponse = AiResponseBase & {

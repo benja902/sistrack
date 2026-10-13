@@ -33,6 +33,9 @@ class AiResponse(BaseModel):
     advertencias: list[str] = Field(max_length=20)
     informacion_no_disponible: list[str] = Field(max_length=20)
     fallback_used: bool = False
+    success: bool = True
+    provider_available: bool = True
+    error_code: str | None = None
 
 
 class TraceabilityResponse(AiResponse):
