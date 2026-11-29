@@ -1,16 +1,16 @@
 # Decisiones funcionales
 
-Última actualización: 2026-11-28.
+Última actualización: 2026-11-29 (revisión tras leer la rama `main` de campo).
 
 Este documento es la fuente de verdad para las decisiones funcionales del proyecto. Si otro documento
 (`project-context.md`, `modules.md`, `functional-scenarios.md`) contradice lo escrito aquí, **prevalece este**.
 
 El sistema se compone de dos partes que se están uniendo:
 
-- **Campo (SITRAP):** sistema de operación diaria de la leche. Backend Django + PostgreSQL, PWA offline.
-  Repositorio: https://github.com/leonardopablo/SITRAP
-- **Administración (Sitrack, este repositorio):** portal de supervisión, diferencias, incidencias, cuyes,
-  trazabilidad e IA. Backend FastAPI + PostgreSQL.
+- **Campo (SITRAP):** sistema de operación diaria de leche y cuyes (etapas 1 y 2 de cuyes publicadas en `main`).
+  Backend Django + PostgreSQL, PWA offline. Repositorio: https://github.com/leonardopablo/SITRAP
+- **Administración (Sitrack, este repositorio):** portal de supervisión, incidencias por diferencia, trazabilidad
+  e IA, que **lee** los datos de campo. Backend FastAPI + PostgreSQL.
 
 Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acuerdo de integración".
 
@@ -28,10 +28,9 @@ Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acu
 - **D-03** **Producción** es el documento de origen (qué, cuánto, dónde, cuándo, quién produjo y quién registró).
   **Inventario** es un libro de movimientos; el saldo se deriva y nunca se edita a mano.
 - **D-04** Cada producción genera una **entrada** en Inventario y un evento de trazabilidad. Cada despacho, venta,
-  mortalidad o merma genera una **salida**.
-- **D-05** **Producción registra cuyes** además de leche. Para cuyes registra categoría, cantidad, centro y
-  responsable. Esto exige agregar el movimiento `PRODUCCION` (entrada, positivo) a Inventario, que hoy solo
-  admite `SALE` y `MORTALITY`.
+  mortalidad o merma genera una **salida**. Para cuyes, campo lo cumple con su Kardex (nacimiento = entrada).
+- **D-05** *(reemplazada por D-28)* Producción registra cuyes además de leche. La decisión se tomó cuando cuyes
+  no estaba en campo; hoy lo registra campo y administración solo lo lee.
 - **D-06** No se refactoriza `milk_productions`. Cada producto sigue con su propio detalle; todos cumplen el
   mismo contrato (producto, centro, fecha, responsable, usuario registrador, cantidad, unidad, entrada de
   inventario, evento de trazabilidad).
@@ -49,8 +48,9 @@ Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acu
 - **D-10** El **conductor tiene cuenta** (rol TRANSPORTE) y su conformidad de recogida es parte del flujo, como en
   campo. Se **reemplaza** la regla anterior "el conductor no es usuario del sistema". En administración se conserva
   el concepto de custodia física solo para mostrarlo en trazabilidad.
-- **D-11** Roles: se adoptan los de campo: **PRODUCCION, TRANSPORTE, RECEPCION y ADMIN**. El antiguo
-  `ADMINISTRADOR` pasa a llamarse `ADMIN`. "Personal de despacho" se absorbe en PRODUCCION (prepara la entrega)
+- **D-11** Roles: se adoptan los de campo: **PRODUCCION, TRANSPORTE, RECEPCION, ADMIN, GALPONERO y DIRECTOR**
+  (los dos últimos se añadieron en `main`; DIRECTOR es de consulta global). El antiguo `ADMINISTRADOR` pasa a
+  llamarse `ADMIN`. "Personal de despacho" se absorbe en PRODUCCION (prepara la entrega)
   y TRANSPORTE (recoge).
 - **D-12** Cuentas: administración tendrá **solo la cuenta del administrador**. Las cuentas de los demás roles las
   crea el ADMIN en el sistema de campo, como se hace hoy.
@@ -59,11 +59,11 @@ Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acu
 ### Integración
 - **D-14** Base de datos compartida: **Supabase (PostgreSQL)**.
 - **D-15** Administración **lee** los datos de campo y **nunca escribe** en sus tablas. Lo que campo no tiene
-  (incidencias, inventario, cuyes, solicitudes, IA) vive en un esquema propio de administración, referenciando
+  (incidencias e IA) vive en un esquema propio de administración, referenciando
   UUID de campo sin claves foráneas entre esquemas.
 - **D-16** Forma de lectura: usuario PostgreSQL de **solo lectura sobre vistas SQL estables** mantenidas por campo.
-- **D-17** Cuyes en campo: el compañero ya trabajó esa parte pero aún no está publicada. Mientras tanto, cuyes
-  continúa en administración y se reconcilia cuando llegue.
+- **D-17** *(resuelta el 2026-11-29)* Cuyes ya está publicado en la rama `main` de campo (etapas 1 y 2): inventario
+  por poza con Kardex y ventas con reserva, pago y PIN. Administración deja de registrarlo y lo lee (D-28).
 - **D-18** Cambio funcional que se pide a campo: aceptar cantidad recibida distinta en la recepción (D-07).
 
 ### Menú del portal de administración (confirmado el 2026-11-28)
@@ -84,21 +84,32 @@ Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acu
   atención (incidencias abiertas, despachos en tránsito, recepciones pendientes).
 - **D-26** **Trazabilidad** muestra tres vistas en pantalla: **hacia atrás** (de dónde vino), **hacia adelante**
   (a dónde fue) e **interna** (lo que ocurre dentro del centro antes de salir).
-- **D-27** **Trazabilidad de cuyes (provisional):** llega hasta la **existencia de la categoría en el centro**,
-  mostrando el historial de producciones y movimientos de esa categoría como contexto, marcado como "no atribuible
-  a una producción concreta". No se inventa un vínculo entre una venta y una producción específica. Se usa para
-  avanzar; se revisa cuando llegue la actualización de cuyes de campo (D-17).
+- **D-27** *(reemplazada por D-30)* Trazabilidad de cuyes por categoría, sin lotes. Campo sí tiene lotes de cuyes.
+
+### Revisión tras leer la rama `main` de campo (2026-11-29)
+- **D-28** **Cuyes lo registra campo.** Nacimiento, mortalidad, destete, traslados, conteos y ventas se registran en
+  el sistema de campo; administración los **lee**. Se deja de usar el registro propio de producción de cuyes y la
+  entrada `PRODUCTION` de Inventario (commits `49fc7cd` y `388d031`), que quedan sin uso hasta retirarlos.
+- **D-29** **Administración se mantiene** como portal propio (menús, diseño, sesión, incidencias, IA). Su backend
+  FastAPI lee las vistas `admin_read` de campo mediante **un adaptador por módulo**, que entrega a las pantallas la
+  misma forma de datos que hoy usan. El frontend nunca habla directamente con Supabase.
+- **D-30** **Trazabilidad de cuyes:** usa los lotes, ocupaciones y el Kardex de campo; cada retiro se rastrea hasta
+  sus pozas y lotes de origen.
+- **D-31** Lo que sigue siendo propio de administración: **incidencias por diferencia**, **IA** y la cuenta ADMIN.
+  Campo no tiene diferencia en la recepción de leche ni de cuyes; solo diferencias de conteo físico mensual en cuyes.
 
 ---
 
 ## 2. Propuestas pendientes de confirmar
 
 Estas tienen una recomendación, pero aún no están confirmadas. Las anteriores propuestas P-01, P-02, P-06, P-07
-y P-08 pasaron a decisiones D-23 a D-27. Reportes se construye después de la integración, así que P-09 puede
+y P-08 pasaron a decisiones D-23 a D-27 (D-27 ya fue reemplazada por D-30). Reportes se construye después de la integración, así que P-09 puede
 confirmarse más adelante sin bloquear nada.
 
 | # | Tema | Recomendación |
 | --- | --- | --- |
+| P-10 | Clasificación de cuyes en las pantallas | Usar la de campo (macho, hembra o lactante, con calidad A/B/C/sin clasificar y propósito de la poza) en lugar de las 7 categorías anteriores de administración. Confirmar con el compañero cuál refleja la operación real. |
+| P-11 | Incidencias de cuyes | Decidir si las diferencias del **conteo físico mensual** de cuyes (esperado vs observado) también abren una incidencia, ya que en cuyes la recepción no admite diferencia. |
 | P-09 | Contenido de Reportes (D-21) | 1) Producción por periodo y centro (leche en litros, cuyes por categoría). 2) Despachos y recepciones: enviado vs recibido, conformes, con diferencia y pendientes en camino. 3) Incidencias: abiertas y cerradas, tiempo de cierre y diferencia acumulada por centro y producto. 4) Inventario de cuyes: existencia, reservado y disponible por categoría y centro, con los movimientos del periodo. Filtros por centro, producto y fechas. Exportación a CSV, y PDF donde campo ya lo ofrece (leche). Sin gráficos complejos. |
 
 ---
@@ -110,8 +121,8 @@ Siguen vigentes las de `functional-scenarios.md` salvo las contradichas arriba:
 - Registros históricos no se borran; los eventos son evidencia.
 - Disponible = Existencia física − Reservado. Una reserva no reduce la existencia; una salida física sí.
 - Solicitud ≠ reserva ≠ pago ≠ autorización ≠ salida física. Autorizado no reduce inventario.
-- Movimientos de inventario confirmados hasta ahora: salida por venta, mortalidad y (nuevo, D-05) producción.
-- Trazabilidad de cuyes por grupo, categoría y operación; sin identificación individual.
+- Cuyes: movimientos y saldos son los del Kardex de campo (apertura, nacimiento, mortalidad, destete, traslado,
+  salida por venta, reclasificación y conteo); sin identificación individual por animal.
 - La trazabilidad es solo de consulta; Reportes e Inicio no son fuente de datos.
 - Producción de leche: solo Kotosh por ahora; Canchán es válido para los demás módulos.
 
@@ -119,6 +130,6 @@ Siguen vigentes las de `functional-scenarios.md` salvo las contradichas arriba:
 
 ## 4. Pendiente de definir con campo
 
-- Cuándo se incorpora cuyes al sistema de campo (D-17).
+- Crear el esquema `admin_read` y el usuario de solo lectura en Supabase (D-16).
 - Nombres oficiales de roles y mapeo exacto de cuentas existentes al migrar a la base compartida.
 - Si la recepción de campo usará una vista o una columna nueva para marcar diferencia (D-07, D-18).
