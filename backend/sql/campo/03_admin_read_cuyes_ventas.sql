@@ -1,0 +1,79 @@
+-- Contrato de lectura entre campo (SITRAP) y administración (Sitrack): ventas de cuyes.
+--
+-- Requiere haber ejecutado antes 01_admin_read_leche.sql (crea el esquema admin_read).
+-- Estas vistas las mantiene CAMPO. Administración solo las lee con un usuario de solo lectura.
+-- Regla del contrato: las columnas nuevas se agregan siempre AL FINAL de la vista.
+--
+-- NO se exponen: PIN y sus contadores, pin_hash, comprobantes de pago (cuyes_paymentevidence),
+-- referencia del pago, contacto y referencia del cliente, ni el payload de sincronización.
+
+-- Una fila por orden de venta, con el estado de su reserva, pago y entrega.
+create or replace view admin_read.v_cuyes_ventas as
+select
+    o.id,
+    o.code,
+    o.state,
+    o.mode,
+    c.id                   as center_id,
+    c.code                 as center_code,
+    c.name                 as center_name,
+    pt.id                  as point_id,
+    pt.name                as point_name,
+    o.client_name,
+    o.manager_id,
+    manager.name           as manager_name,
+    o.driver_id,
+    driver.name            as driver_name,
+    o.currency,
+    o.total,
+    o.approved_total,
+    o.financial_hold,
+    o.shortage,
+    o.created_at,
+    o.updated_at,
+    (select coalesce(sum(l.animal_count), 0) from cuyes_saleline l where l.order_id = o.id)
+                           as animal_count,
+    r.state                as reservation_state,
+    r.expires_at           as reservation_expires_at,
+    pay.amount             as paid_amount,
+    pay.method             as payment_method,
+    pay.validated_at       as paid_at,
+    disp.departed_at       as dispatched_at,
+    (select min(d.registered_at) from cuyes_saledelivery d
+      where d.order_id = o.id and d.stage = 'RECOGIDA_ORIGEN')  as picked_up_at,
+    (select min(d.registered_at) from cuyes_saledelivery d
+      where d.order_id = o.id and d.stage = 'LLEGADA_PUNTO')    as arrived_at,
+    (select min(d.registered_at) from cuyes_saledelivery d
+      where d.order_id = o.id and d.stage = 'ENTREGA_CLIENTE')  as delivered_at
+from cuyes_saleorder o
+join catalog_location c   on c.id = o.center_id
+join accounts_user manager on manager.id = o.manager_id
+left join catalog_location pt on pt.id = o.point_id
+left join accounts_user driver on driver.id = o.driver_id
+left join lateral (
+    select r.state, r.expires_at
+    from cuyes_salereservation r
+    where r.order_id = o.id
+    order by r.created_at desc
+    limit 1
+) r on true
+left join cuyes_salepayment pay on pay.order_id = o.id
+left join cuyes_saledispatch disp on disp.order_id = o.id;
+
+-- Una fila por línea de la orden. Una línea puede ser por unidad, por peso o un módulo de crianza.
+create or replace view admin_read.v_cuyes_ventas_lineas as
+select
+    l.id,
+    l.order_id,
+    l.kind,
+    l.units,
+    l.animal_count,
+    l.category,
+    l.quality,
+    m.name                 as module_name,
+    l.billing_unit,
+    l.weight_kg,
+    l.unit_price,
+    l.total
+from cuyes_saleline l
+left join cuyes_breedingmodule m on m.id = l.module_id;

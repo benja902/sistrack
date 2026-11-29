@@ -8,6 +8,7 @@ from app.api.v1.routes.inventory import router as inventory_router
 from app.api.v1.routes.logistics import router as logistics_router
 from app.api.v1.routes.production import router as production_router
 from app.api.v1.routes.production_guinea_pigs import router as guinea_pig_production_router
+from app.api.v1.routes.requests import campo_router as requests_campo_router
 from app.api.v1.routes.requests import router as requests_router
 from app.api.v1.routes.traceability import router as traceability_router
 
@@ -19,6 +20,7 @@ api_router.include_router(production_router, tags=["production"])
 api_router.include_router(guinea_pig_production_router, tags=["production"])
 api_router.include_router(inventory_router, tags=["inventory"])
 api_router.include_router(requests_router, tags=["requests"])
+api_router.include_router(requests_campo_router, tags=["requests"])
 api_router.include_router(logistics_router, tags=["logistics"])
 api_router.include_router(incidents_router, tags=["incidents"])
 api_router.include_router(traceability_router, tags=["traceability"])

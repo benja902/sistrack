@@ -6,6 +6,8 @@ import {
   authorizeGuineaPigRequest,
   confirmGuineaPigRequest,
   createGuineaPigRequest,
+  fetchCuySale,
+  fetchCuySales,
   fetchGuineaPigRequest,
   fetchGuineaPigRequests,
   registerGuineaPigRequestPayment,
@@ -69,4 +71,19 @@ export function useRegisterGuineaPigRequestPayment(requestId: string) {
 
 export function useAuthorizeGuineaPigRequest(requestId: string) {
   return useWorkflowMutation(() => authorizeGuineaPigRequest(requestId))
+}
+
+export function useCuySales(centerCode?: string) {
+  return useQuery({
+    queryKey: [...requestQueryKeys.all, 'cuy-sales', centerCode ?? 'all'],
+    queryFn: () => fetchCuySales(centerCode),
+  })
+}
+
+export function useCuySale(saleId: string) {
+  return useQuery({
+    queryKey: [...requestQueryKeys.all, 'cuy-sale', saleId],
+    queryFn: () => fetchCuySale(saleId),
+    enabled: Boolean(saleId),
+  })
 }

@@ -6,6 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_roles
 from app.db.session import get_session
+from app.integration.campo import cuyes_sales as campo_sales
+from app.integration.campo.cuyes_sales import CuySaleDetailRead, CuySaleRead
+from app.integration.campo.db import get_campo_session_if_enabled, reject_writes_with_campo
 from app.modules.identity.models import User
 from app.modules.requests.schemas import (
     GuineaPigRequestCreate,
@@ -23,6 +26,8 @@ from app.modules.requests.service import (
 )
 
 router = APIRouter(prefix="/requests/guinea-pigs")
+campo_router = APIRouter(prefix="/requests/cuyes/ventas")
+local_writes_only = [Depends(reject_writes_with_campo)]
 require_admin_user = require_roles("ADMINISTRADOR")
 
 
@@ -56,7 +61,12 @@ def get_request(
     return request  # type: ignore[return-value]
 
 
-@router.post("", response_model=GuineaPigRequestRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=GuineaPigRequestRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=local_writes_only,
+)
 def create_request(
     payload: GuineaPigRequestCreate,
     current_user: Annotated[User, Depends(require_admin_user)],
@@ -69,7 +79,11 @@ def create_request(
         raise _unprocessable(error) from error
 
 
-@router.post("/{request_id}/confirm-availability", response_model=GuineaPigRequestRead)
+@router.post(
+    "/{request_id}/confirm-availability",
+    response_model=GuineaPigRequestRead,
+    dependencies=local_writes_only,
+)
 def confirm_availability(
     request_id: UUID,
     current_user: Annotated[User, Depends(require_admin_user)],
@@ -82,7 +96,11 @@ def confirm_availability(
         raise _unprocessable(error) from error
 
 
-@router.post("/{request_id}/register-payment", response_model=GuineaPigRequestRead)
+@router.post(
+    "/{request_id}/register-payment",
+    response_model=GuineaPigRequestRead,
+    dependencies=local_writes_only,
+)
 def register_payment(
     request_id: UUID,
     payload: PaymentRegistration,
@@ -98,7 +116,11 @@ def register_payment(
         raise _unprocessable(error) from error
 
 
-@router.post("/{request_id}/authorize", response_model=GuineaPigRequestRead)
+@router.post(
+    "/{request_id}/authorize",
+    response_model=GuineaPigRequestRead,
+    dependencies=local_writes_only,
+)
 def authorize(
     request_id: UUID,
     current_user: Annotated[User, Depends(require_admin_user)],
@@ -109,3 +131,33 @@ def authorize(
     except RequestValidationError as error:
         session.rollback()
         raise _unprocessable(error) from error
+
+
+def _require_campo(campo_session: Session | None) -> Session:
+    if campo_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Las ventas de campo solo están disponibles con DATA_SOURCE=campo.",
+        )
+    return campo_session
+
+
+@campo_router.get("", response_model=list[CuySaleRead])
+def list_campo_sales(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    center_code: str | None = Query(default=None, max_length=50),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> list[CuySaleRead]:
+    return campo_sales.list_cuy_sales(_require_campo(campo_session), center_code)
+
+
+@campo_router.get("/{sale_id}", response_model=CuySaleDetailRead)
+def get_campo_sale(
+    sale_id: UUID,
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> CuySaleDetailRead:
+    sale = campo_sales.get_cuy_sale(_require_campo(campo_session), sale_id)
+    if sale is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Venta no encontrada.")
+    return sale

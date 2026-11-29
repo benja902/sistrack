@@ -41,7 +41,8 @@ pasar de una fuente a otra sin cambiar código.
 | Incidencias desde la diferencia | Pendiente: `v_entregas.difference` ya calcula recibido menos enviado y el adaptador la entrega como `reception.difference`; falta el cambio en la recepción de campo (D-18) y crear la incidencia |
 | Trazabilidad | Pendiente |
 | Cuyes, paso 1: Inventario (saldos y Kardex) | **Hecho**: vistas `02_admin_read_cuyes_inventario.sql`, adaptador `cuyes_inventory.py`, pantallas de solo consulta |
-| Cuyes, pasos 2 y 3 (Ventas, conteos) | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
+| Cuyes, paso 2: Ventas (órdenes, reserva, pago, despacho, entrega) | **Hecho**: vistas `03_admin_read_cuyes_ventas.sql`, adaptador `cuyes_sales.py`, pantallas de solo consulta |
+| Cuyes, paso 3 (conteos físicos) | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
 
 ## Plan para cuyes (decisiones D-32 y D-33)
 
@@ -55,7 +56,7 @@ Orden de trabajo, cada paso con vistas en `admin_read`, adaptador, pantalla de s
 
 1. **Inventario (hecho):** `v_cuyes_saldos` (centro, galpón, poza, propósito, lote, categoría, calidad, cantidad) y
    `v_cuyes_kardex` (fecha, tipo, poza, lote, categoría, calidad, variación, motivo, autor).
-2. **Ventas:** `v_cuyes_ventas` (orden, estado, modalidad DIRECTO o PUNTO, centro, moneda, total, reserva, estado de pago,
+2. **Ventas (hecho):** `v_cuyes_ventas` (orden, estado, modalidad DIRECTO o PUNTO, centro, moneda, total, reserva, estado de pago,
    fechas) y su detalle. Sin comprobantes, PIN ni hashes.
 3. **Conteos físicos:** `v_cuyes_conteos` (poza, fecha, estado, categoría, calidad, esperado, observado, diferencia).
 
@@ -82,7 +83,8 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    El script crea cuatro entregas de referencia: recibida conforme, recibida con diferencia (-0,5 L), en camino y
    pendiente de recogida.
 
-   Para cuyes, sembrar además: `python <este-repo>/backend/sql/campo/seed_reference_cuyes.py <ruta-al-repo-de-campo>`
+   Para cuyes, sembrar además, en este orden: `python <este-repo>/backend/sql/campo/seed_reference_cuyes.py <ruta-al-repo-de-campo>`
+   y `seed_reference_ventas.py` (cuatro órdenes: solicitada, reservada, pagada y entregada)
    (dos centros, pozas, lotes, saldos y un Kardex coherentes; no usar `seed_direction_demo`, que solo corre en un clon
    aislado).
 
@@ -91,6 +93,7 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    ```powershell
    psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/01_admin_read_leche.sql
    psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/02_admin_read_cuyes_inventario.sql
+   psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/03_admin_read_cuyes_ventas.sql
    ```
 
 4. Ejecutar la prueba de integración:
@@ -102,7 +105,7 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
 
 Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre. Las pruebas de
 integración están en `tests/test_campo_milk.py`, `tests/test_campo_logistics.py` y
-`tests/test_campo_cuyes_inventory.py`.
+`tests/test_campo_cuyes_inventory.py` y `tests/test_campo_cuyes_sales.py`.
 
 **Montar PostgreSQL local para esto (Windows):** hay PostgreSQL 17 instalado en Program Files (carpeta PostgreSQL/17/bin). Un
 clúster desechable se crea con `initdb -D <carpeta> -U postgres -A trust`, se arranca con
@@ -121,6 +124,17 @@ datos reales y se puede borrar y recrear.
 - `POST /inventory/movements` responde 409 con `DATA_SOURCE=campo`: el inventario es de consulta.
 - Frontend: `/inventario` y `/inventario/movimientos` consultan primero `/inventory/source` y muestran la pantalla de
   campo o la local. Las pantallas de detalle siguen siendo las locales y solo se alcanzan desde el flujo local.
+
+## Ventas de cuyes con `DATA_SOURCE=campo`
+
+- Endpoints nuevos: `GET /requests/cuyes/ventas` y `GET /requests/cuyes/ventas/{id}` (404 con `DATA_SOURCE=local`).
+- `v_cuyes_ventas` entrega una fila por orden con estado, modalidad (DIRECTO o PUNTO), reserva, pago y las fechas de salida,
+  llegada al punto y entrega. `v_cuyes_ventas_lineas` entrega las líneas (unidad, peso o módulo).
+- **No se exponen** PIN ni sus contadores, hashes, comprobantes de pago, la referencia del pago ni el contacto o la
+  referencia del cliente.
+- Los cuatro `POST` de `/requests/guinea-pigs` responden 409 con `DATA_SOURCE=campo`.
+- Frontend: `/solicitudes` y `/solicitudes/:id` muestran las ventas de campo; `/solicitudes/nueva` redirige a la lista.
+  Una venta de campo no abre incidencias ni mueve existencias desde administración.
 
 ## Cómo se traduce una entrega de campo
 

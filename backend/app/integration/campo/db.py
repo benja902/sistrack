@@ -72,6 +72,15 @@ def uses_campo_data() -> bool:
     return get_settings().data_source == "campo"
 
 
+def reject_writes_with_campo() -> None:
+    """Dependency for local write routes: with field data the screens are read-only (D-28, D-29)."""
+    if uses_campo_data():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Con datos de campo esta información es de consulta: se registra en campo.",
+        )
+
+
 def dispose_campo() -> None:
     engine = get_campo_engine()
     if engine is not None:
