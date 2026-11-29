@@ -2,6 +2,11 @@ import { ArrowRight, Package, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { Button } from '@/components/ui/Button'
+import { DataTable, DataTableCell, DataTableHead } from '@/components/ui/DataTable'
+import { Surface } from '@/components/ui/Surface'
+import { TextField } from '@/components/ui/TextField'
+
 import type { ProductionRecord } from '../types/production.types'
 import { ProductionStatusBadge } from './ProductionStatusBadge'
 
@@ -29,23 +34,23 @@ export function ProductionRecords({ records }: { records: ProductionRecord[] }) 
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-sm" aria-labelledby="production-records-title">
-      <div className="flex items-center gap-2.5 border-b border-slate-100 p-5">
-        <span className="grid size-7 place-items-center rounded-lg bg-blue-50 text-primary">
-          <Package className="size-[17px]" aria-hidden="true" />
+    <Surface className="overflow-hidden" aria-labelledby="production-records-title">
+      <div className="flex items-center gap-3 border-b border-ui-border px-5 py-4 sm:px-6">
+        <span className="grid size-9 place-items-center rounded-ui-sm bg-ui-brand-soft text-ui-brand">
+          <Package className="size-[18px]" aria-hidden="true" />
         </span>
         <div>
-          <h2 id="production-records-title" className="text-sm font-bold text-ink">Registros de producción</h2>
-          <p className="text-xs text-slate">Historial auditable de lotes generados</p>
+          <h2 id="production-records-title" className="text-base font-semibold tracking-tight text-ui-ink">Registros de producción</h2>
+          <p className="mt-0.5 text-sm text-ui-muted">Historial auditable de lotes generados</p>
         </div>
       </div>
 
-      <div className="flex justify-end border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
-        <label className="relative w-full sm:w-64">
+      <div className="flex justify-end border-b border-ui-border px-5 py-3 sm:px-6">
+        <label className="relative w-full sm:w-72">
           <span className="sr-only">Buscar por código de lote</span>
-          <Search className="absolute left-2.5 top-2 size-4 text-slate" aria-hidden="true" />
-          <input
-            className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-xs text-ink outline-none placeholder:text-slate-400 focus:border-primary focus:ring-1 focus:ring-primary"
+          <Search className="pointer-events-none absolute left-3 top-3 size-4 text-ui-muted" aria-hidden="true" />
+          <TextField
+            className="pl-9"
             type="search"
             value={query}
             onChange={(event) => updateQuery(event.target.value)}
@@ -55,86 +60,86 @@ export function ProductionRecords({ records }: { records: ProductionRecord[] }) 
       </div>
 
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[850px] text-left text-xs text-ink">
-          <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate">
+        <DataTable className="min-w-[850px]">
+          <thead className="border-b border-ui-border bg-ui-canvas/60">
             <tr>
-              <th className="px-5 py-3" scope="col">Fecha</th>
-              <th className="px-5 py-3" scope="col">Centro</th>
-              <th className="px-5 py-3" scope="col">Producto</th>
-              <th className="px-5 py-3" scope="col">Cantidad</th>
-              <th className="px-5 py-3" scope="col">Responsable de producción</th>
-              <th className="px-5 py-3" scope="col">Estado / evento</th>
-              <th className="px-5 py-3 text-right" scope="col">Acción</th>
+              <DataTableHead>Fecha</DataTableHead>
+              <DataTableHead>Centro</DataTableHead>
+              <DataTableHead>Producto</DataTableHead>
+              <DataTableHead>Cantidad</DataTableHead>
+              <DataTableHead>Responsable de producción</DataTableHead>
+              <DataTableHead>Estado / evento</DataTableHead>
+              <DataTableHead className="text-right">Acción</DataTableHead>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ui-border">
             {visibleRecords.map((record) => (
-              <tr key={record.id} className="transition-colors hover:bg-slate-50/60">
-                <td className="whitespace-nowrap px-5 py-3.5 font-medium">{record.date}</td>
-                <td className="px-5 py-3.5 text-slate-700">{record.center}</td>
-                <td className="px-5 py-3.5 text-slate-700">{record.product}</td>
-                <td className="whitespace-nowrap px-5 py-3.5 font-bold">{record.quantity.toFixed(1)} {record.unit}</td>
-                <td className="px-5 py-3.5 text-slate-700">{record.responsible}</td>
-                <td className="px-5 py-3.5">
+              <tr key={record.id} className="transition-colors hover:bg-ui-canvas/70">
+                <DataTableCell className="whitespace-nowrap font-medium">{record.date}</DataTableCell>
+                <DataTableCell>{record.center}</DataTableCell>
+                <DataTableCell>{record.product}</DataTableCell>
+                <DataTableCell className="whitespace-nowrap font-semibold tabular-nums">{record.quantity.toFixed(1)} {record.unit}</DataTableCell>
+                <DataTableCell>{record.responsible}</DataTableCell>
+                <DataTableCell>
                   <div className="flex flex-col items-start gap-1">
                     <ProductionStatusBadge status={record.status} />
-                    <span className="text-[11px] text-slate">{record.event}</span>
+                    <span className="text-xs text-ui-muted">{record.event}</span>
                   </div>
-                </td>
-                <td className="px-5 py-3.5 text-right">
-                  <Link className="inline-flex items-center gap-1 font-semibold text-primary transition-colors hover:text-primary-container" to={`/produccion/${record.id}`}>
+                </DataTableCell>
+                <DataTableCell className="text-right">
+                  <Link className="inline-flex items-center gap-1 font-semibold text-ui-brand hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-brand" to={`/produccion/${record.id}`}>
                     Ver detalle
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
-                </td>
+                </DataTableCell>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
 
-      <div className="divide-y divide-slate-100 md:hidden">
+      <div className="divide-y divide-ui-border md:hidden">
         {visibleRecords.map((record) => (
           <article className="space-y-3 p-4" key={record.id}>
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-mono text-xs font-semibold text-primary">{record.lotCode}</p>
-                <p className="mt-1 text-xs text-slate">{record.date} · {record.center}</p>
+              <div className="min-w-0">
+                <p className="break-all font-mono text-xs font-semibold text-ui-brand">{record.lotCode}</p>
+                <p className="mt-1 text-xs text-ui-muted">{record.date} · {record.center}</p>
               </div>
               <ProductionStatusBadge status={record.status} />
             </div>
-            <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div><dt className="text-slate">Producto</dt><dd className="mt-0.5 font-semibold text-ink">{record.product}</dd></div>
-              <div><dt className="text-slate">Cantidad</dt><dd className="mt-0.5 font-bold text-ink">{record.quantity.toFixed(1)} {record.unit}</dd></div>
-              <div><dt className="text-slate">Responsable de producción</dt><dd className="mt-0.5 text-ink">{record.responsible}</dd></div>
-              <div><dt className="text-slate">Evento</dt><dd className="mt-0.5 text-ink">{record.event}</dd></div>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-xs text-ui-muted">Producto</dt><dd className="mt-0.5 font-medium text-ui-ink">{record.product}</dd></div>
+              <div><dt className="text-xs text-ui-muted">Cantidad</dt><dd className="mt-0.5 font-semibold text-ui-ink">{record.quantity.toFixed(1)} {record.unit}</dd></div>
+              <div><dt className="text-xs text-ui-muted">Responsable de producción</dt><dd className="mt-0.5 text-ui-ink">{record.responsible}</dd></div>
+              <div><dt className="text-xs text-ui-muted">Evento</dt><dd className="mt-0.5 text-ui-ink">{record.event}</dd></div>
             </dl>
-            <Link className="inline-flex items-center gap-1 text-xs font-semibold text-primary" to={`/produccion/${record.id}`}>
+            <Link className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-ui-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-brand" to={`/produccion/${record.id}`}>
               Ver detalle <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </article>
         ))}
       </div>
 
-      {visibleRecords.length === 0 ? <p className="p-8 text-center text-sm text-slate">No se encontraron registros.</p> : null}
+      {visibleRecords.length === 0 ? <p className="p-8 text-center text-sm text-ui-muted">No se encontraron registros.</p> : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ui-border px-5 py-3 text-sm text-ui-muted sm:px-6">
         <span>Mostrando {visibleRecords.length} de {filteredRecords.length} registros</span>
         <div className="flex items-center gap-2">
-          <button
-            className="rounded border border-slate-200 px-2.5 py-1 text-xs text-slate-700 disabled:cursor-not-allowed disabled:text-slate-400"
-            type="button"
+          <Button
+            size="sm"
+            variant="secondary"
             disabled={currentPage === 0}
             onClick={() => setPage((value) => Math.max(0, value - 1))}
-          >Anterior</button>
-          <button
-            className="rounded border border-slate-200 px-2.5 py-1 text-xs text-slate-700 disabled:cursor-not-allowed disabled:text-slate-400"
-            type="button"
+          >Anterior</Button>
+          <Button
+            size="sm"
+            variant="secondary"
             disabled={currentPage >= maxPage}
             onClick={() => setPage((value) => Math.min(maxPage, value + 1))}
-          >Siguiente</button>
+          >Siguiente</Button>
         </div>
       </div>
-    </section>
+    </Surface>
   )
 }

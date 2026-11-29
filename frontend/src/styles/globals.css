@@ -14,6 +14,16 @@
     --muted-foreground: 208 18% 46%;
     --border: 210 22% 89%;
     --radius: 0.5rem;
+    --ui-canvas: #f5f6f8;
+    --ui-surface: #ffffff;
+    --ui-ink: #17212b;
+    --ui-muted: #566371;
+    --ui-border: #e2e7ec;
+    --ui-brand: #2457a7;
+    --ui-brand-soft: #edf3fb;
+    --ui-radius-sm: 0.625rem;
+    --ui-radius-md: 1rem;
+    --ui-radius-lg: 1.5rem;
   }
 
   * {

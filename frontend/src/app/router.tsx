@@ -1,26 +1,15 @@
+import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { ProtectedRoute, PublicOnlyRoute } from '@/features/auth/components/AuthRoute'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { IncidentDetailPage } from '@/features/incidents/pages/IncidentDetailPage'
-import { IncidentListPage } from '@/features/incidents/pages/IncidentListPage'
-import { InventoryExistenceDetailPage } from '@/features/inventory/pages/InventoryExistenceDetailPage'
-import { InventoryExistencePage } from '@/features/inventory/pages/InventoryExistencePage'
-import { InventoryMovementDetailPage } from '@/features/inventory/pages/InventoryMovementDetailPage'
-import { InventoryMovementPage } from '@/features/inventory/pages/InventoryMovementPage'
-import { DispatchDetailPage } from '@/features/logistics/pages/DispatchDetailPage'
-import { DispatchListPage } from '@/features/logistics/pages/DispatchListPage'
-import { ReceptionDetailPage } from '@/features/logistics/pages/ReceptionDetailPage'
-import { ReceptionListPage } from '@/features/logistics/pages/ReceptionListPage'
-import { ProductionDetailPage } from '@/features/production/pages/ProductionDetailPage'
-import { ProductionListPage } from '@/features/production/pages/ProductionListPage'
-import { RequestCreatePage } from '@/features/requests/pages/RequestCreatePage'
-import { RequestDetailPage } from '@/features/requests/pages/RequestDetailPage'
-import { RequestListPage } from '@/features/requests/pages/RequestListPage'
 import { EmptyModulePage } from '@/pages/EmptyModulePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+
+function lazyPage(load: () => Promise<ComponentType>) {
+  return async () => ({ Component: await load() })
+}
 
 const administrationRoutes = [
   'reportes',
@@ -35,22 +24,22 @@ export const router = createBrowserRouter([
         path: '/',
         element: <AdminLayout />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: 'produccion', element: <ProductionListPage /> },
-          { path: 'produccion/:productionId', element: <ProductionDetailPage /> },
-          { path: 'inventario', element: <InventoryExistencePage /> },
-          { path: 'inventario/existencias/:existenceId', element: <InventoryExistenceDetailPage /> },
-          { path: 'inventario/movimientos', element: <InventoryMovementPage /> },
-          { path: 'inventario/movimientos/:movementId', element: <InventoryMovementDetailPage /> },
-          { path: 'solicitudes', element: <RequestListPage /> },
-          { path: 'solicitudes/nueva', element: <RequestCreatePage /> },
-          { path: 'solicitudes/:requestId', element: <RequestDetailPage /> },
-          { path: 'logistica', element: <DispatchListPage /> },
-          { path: 'logistica/despachos/:dispatchId', element: <DispatchDetailPage /> },
-          { path: 'logistica/recepciones', element: <ReceptionListPage /> },
-          { path: 'logistica/recepciones/:dispatchId', element: <ReceptionDetailPage /> },
-          { path: 'incidencias', element: <IncidentListPage /> },
-          { path: 'incidencias/:incidentId', element: <IncidentDetailPage /> },
+          { index: true, lazy: lazyPage(async () => (await import('@/features/dashboard/DashboardPage')).DashboardPage) },
+          { path: 'produccion', lazy: lazyPage(async () => (await import('@/features/production/pages/ProductionListPage')).ProductionListPage) },
+          { path: 'produccion/:productionId', lazy: lazyPage(async () => (await import('@/features/production/pages/ProductionDetailPage')).ProductionDetailPage) },
+          { path: 'inventario', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryExistencePage')).InventoryExistencePage) },
+          { path: 'inventario/existencias/:existenceId', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryExistenceDetailPage')).InventoryExistenceDetailPage) },
+          { path: 'inventario/movimientos', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryMovementPage')).InventoryMovementPage) },
+          { path: 'inventario/movimientos/:movementId', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryMovementDetailPage')).InventoryMovementDetailPage) },
+          { path: 'solicitudes', lazy: lazyPage(async () => (await import('@/features/requests/pages/RequestListPage')).RequestListPage) },
+          { path: 'solicitudes/nueva', lazy: lazyPage(async () => (await import('@/features/requests/pages/RequestCreatePage')).RequestCreatePage) },
+          { path: 'solicitudes/:requestId', lazy: lazyPage(async () => (await import('@/features/requests/pages/RequestDetailPage')).RequestDetailPage) },
+          { path: 'logistica', lazy: lazyPage(async () => (await import('@/features/logistics/pages/DispatchListPage')).DispatchListPage) },
+          { path: 'logistica/despachos/:dispatchId', lazy: lazyPage(async () => (await import('@/features/logistics/pages/DispatchDetailPage')).DispatchDetailPage) },
+          { path: 'logistica/recepciones', lazy: lazyPage(async () => (await import('@/features/logistics/pages/ReceptionListPage')).ReceptionListPage) },
+          { path: 'logistica/recepciones/:dispatchId', lazy: lazyPage(async () => (await import('@/features/logistics/pages/ReceptionDetailPage')).ReceptionDetailPage) },
+          { path: 'incidencias', lazy: lazyPage(async () => (await import('@/features/incidents/pages/IncidentListPage')).IncidentListPage) },
+          { path: 'incidencias/:incidentId', lazy: lazyPage(async () => (await import('@/features/incidents/pages/IncidentDetailPage')).IncidentDetailPage) },
           {
             path: 'trazabilidad',
             lazy: async () => {

@@ -2,6 +2,9 @@ import { BarChart3, Droplets, GitBranch, PackageCheck } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 
 import type { AdminLayoutContext } from '@/components/layout/AdminLayout'
+import { buttonStyles } from '@/components/ui/button.styles'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { cn } from '@/utils/cn'
 
 import { ProductionChart } from '../components/ProductionChart'
 import { ProductionEmptyState } from '../components/ProductionEmptyState'
@@ -25,61 +28,64 @@ export function ProductionListPage() {
     : undefined
 
   return (
-    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6">
-      <section className="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-white p-5 shadow-sm md:flex-row md:items-center">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-ink">Producción</h1>
-          <p className="mt-1 text-xs text-slate">Consulta y seguimiento de la producción registrada.</p>
-        </div>
-        {data && data.records.length > 0 ? (
-          <Link className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-ink shadow-sm transition-colors hover:bg-slate-50" to="/trazabilidad">
-            <GitBranch className="size-4 text-primary" aria-hidden="true" />
-            Consultar trazabilidad
-          </Link>
-        ) : null}
-      </section>
+    <div className="-mx-4 -my-6 min-h-[calc(100vh-4rem)] bg-ui-canvas px-4 py-6 font-ui text-ui-ink sm:-mx-6 sm:px-6 lg:-mx-8 lg:-my-8 lg:px-8 lg:py-8">
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 lg:gap-7">
+        <PageHeader
+          title="Producción"
+          description="Consulta y seguimiento de la producción registrada."
+          action={data && data.records.length > 0 ? (
+            <Link className={cn(buttonStyles({ variant: 'secondary', size: 'md' }), 'w-fit')} to="/trazabilidad">
+              <GitBranch className="size-4 text-ui-brand" aria-hidden="true" />
+              Consultar trazabilidad
+            </Link>
+          ) : undefined}
+        />
 
-      {productionQuery.isPending ? (
-        <ProductionRequestState state="loading" />
-      ) : productionQuery.isError ? (
-        <ProductionRequestState state="error" onRetry={() => productionQuery.refetch()} />
-      ) : !data || data.records.length === 0 ? (
-        <ProductionEmptyState center={selectedCenter} />
-      ) : (
-        <>
-          <section className="grid gap-4 md:grid-cols-3" aria-label="Resumen de producción">
-            <ProductionSummaryCard
-              eyebrow="Producción diaria"
-              title="Producción de leche hoy"
-              value={data.summary.todayQuantity.toFixed(1)}
-              unit="L"
-              detail="Registrado hoy"
-              status="Al día"
-              icon={Droplets}
-            />
-            <ProductionSummaryCard
-              eyebrow="Acumulado reciente"
-              title="Producción últimos 7 días"
-              value={data.summary.weeklyQuantity.toFixed(1)}
-              unit="L"
-              detail={`Promedio diario: ${data.summary.dailyAverage.toFixed(1)} L`}
-              icon={BarChart3}
-            />
-            <ProductionSummaryCard
-              eyebrow="Control de lotes"
-              title="Lotes generados"
-              value={String(data.summary.generatedLots)}
-              unit="lotes trazables"
-              detail="Últimos 7 días"
-              icon={PackageCheck}
-              tone="success"
-            />
-          </section>
+        {productionQuery.isPending ? (
+          <ProductionRequestState state="loading" />
+        ) : productionQuery.isError ? (
+          <ProductionRequestState state="error" onRetry={() => productionQuery.refetch()} />
+        ) : !data || data.records.length === 0 ? (
+          <ProductionEmptyState center={selectedCenter} />
+        ) : (
+          <>
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de producción">
+              <div className="sm:col-span-2">
+                <ProductionSummaryCard
+                  eyebrow="Producción diaria"
+                  title="Producción de leche hoy"
+                  value={data.summary.todayQuantity.toFixed(1)}
+                  unit="L"
+                  detail="Registrado hoy"
+                  status="Al día"
+                  icon={Droplets}
+                  featured
+                />
+              </div>
+              <ProductionSummaryCard
+                eyebrow="Acumulado reciente"
+                title="Producción últimos 7 días"
+                value={data.summary.weeklyQuantity.toFixed(1)}
+                unit="L"
+                detail={`Promedio diario: ${data.summary.dailyAverage.toFixed(1)} L`}
+                icon={BarChart3}
+              />
+              <ProductionSummaryCard
+                eyebrow="Control de lotes"
+                title="Lotes generados"
+                value={String(data.summary.generatedLots)}
+                unit="lotes trazables"
+                detail="Últimos 7 días"
+                icon={PackageCheck}
+                tone="success"
+              />
+            </section>
 
-          <ProductionChart centerLabel={data.centerLabel} data={data.chart} total={data.summary.weeklyQuantity} />
-          <ProductionRecords records={data.records} />
-        </>
-      )}
+            <ProductionChart centerLabel={data.centerLabel} data={data.chart} total={data.summary.weeklyQuantity} />
+            <ProductionRecords records={data.records} />
+          </>
+        )}
+      </div>
     </div>
   )
 }

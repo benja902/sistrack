@@ -109,6 +109,19 @@ afterEach(() => {
 })
 
 describe('ProductionListPage', () => {
+  it('mantiene la búsqueda local de lotes en la nueva tabla', async () => {
+    renderProduction()
+
+    expect(await screen.findByRole('heading', { name: 'Registros de producción' })).toBeInTheDocument()
+    const search = screen.getByRole('searchbox', { name: 'Buscar por código de lote' })
+    fireEvent.change(search, { target: { value: 'SIN-COINCIDENCIA' } })
+    expect(screen.getByText('No se encontraron registros.')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'LEC-KOT-20260915-001' } })
+    expect(screen.queryByText('No se encontraron registros.')).not.toBeInTheDocument()
+    expect(screen.getByText('Mostrando 1 de 1 registros')).toBeInTheDocument()
+  })
+
   it('carga registros reales y muestra Canchán vacío al cambiar el centro', async () => {
     renderProduction()
 

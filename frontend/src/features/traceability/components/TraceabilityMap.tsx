@@ -22,6 +22,7 @@ import {
   eventLabels,
   type TraceabilityArea,
 } from './traceability-map.config'
+import { nodeConnection } from './traceability-map.layout'
 
 type Props = {
   events: TraceabilityEvent[]
@@ -39,7 +40,10 @@ function nodePosition(index: number) {
 
 export function TraceabilityMap({ events, selectedId, onSelect }: Props) {
   const chronologicalEvents = useMemo(
-    () => [...events].sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at)),
+    () => [...events].sort((a, b) =>
+      Date.parse(a.occurred_at) - Date.parse(b.occurred_at)
+      || Date.parse(a.recorded_at) - Date.parse(b.recorded_at)
+      || a.id.localeCompare(b.id)),
     [events],
   )
   const [playIndex, setPlayIndex] = useState<number | null>(null)
@@ -67,6 +71,7 @@ export function TraceabilityMap({ events, selectedId, onSelect }: Props) {
         label: eventLabels[event.event_type] ?? event.event_type,
         sequence: index + 1,
         active: playIndex === index,
+        ...nodeConnection(index, chronologicalEvents.length),
       },
       selected: selectedId === event.id,
       draggable: false,

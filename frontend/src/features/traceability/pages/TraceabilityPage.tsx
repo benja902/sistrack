@@ -1,5 +1,5 @@
 import { AiAssistantPanel } from '@/features/ai/components/AiAssistantPanel'
-import { AlertCircle, GitBranch, LoaderCircle, Search, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, GitBranch, LoaderCircle, Search, UserRound } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 
@@ -13,8 +13,8 @@ import {
   eventArea,
   eventLabels,
 } from '../components/traceability-map.config'
-import { useTraceabilityEvents } from '../queries/traceability.queries'
-import type { TraceabilityEvent } from '../types/traceability.types'
+import { useTraceabilityEvents, useTraceabilityReferences } from '../queries/traceability.queries'
+import type { TraceabilityEvent, TraceabilityReference } from '../types/traceability.types'
 
 const centerCodes = { Kotosh: 'KOTOSH', Canchán: 'CANCHAN' } as const
 const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' })
@@ -32,18 +32,24 @@ export function TraceabilityPage() {
   const initialSearch = params.get('lote') ?? params.get('referencia') ?? ''
   const [input, setInput] = useState(initialSearch)
   const [search, setSearch] = useState(initialSearch)
+  const [pickerOpen, setPickerOpen] = useState(!initialSearch)
+  const [referenceFilter, setReferenceFilter] = useState(initialSearch.trim())
   const [selected, setSelected] = useState<TraceabilityEvent | null>(null)
   const centerCode = selectedCenter === 'Todos los centros' ? undefined : centerCodes[selectedCenter]
   const query = useTraceabilityEvents(centerCode, search || undefined)
+  const references = useTraceabilityReferences(centerCode, referenceFilter, pickerOpen)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReferenceFilter(input.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [input])
 
   useEffect(() => {
     if (!query.data?.length) {
       setSelected(null)
       return
     }
-    setSelected((current) =>
-      query.data.find((item) => item.id === current?.id) ?? query.data[query.data.length - 1],
-    )
+    setSelected((current) => query.data.find((item) => item.id === current?.id) ?? query.data[0])
   }, [query.data])
 
   const areas = useMemo(() => [...new Set((query.data ?? []).map(eventArea))], [query.data])
@@ -51,13 +57,30 @@ export function TraceabilityPage() {
   function submit(event: FormEvent) {
     event.preventDefault()
     const value = input.trim()
+    if (!value) {
+      setSearch('')
+      setPickerOpen(true)
+      setParams({})
+      return
+    }
+    const exactMatch = references.data?.find((item) => item.code.toUpperCase() === value.toUpperCase())
+    if (exactMatch) {
+      selectReference(exactMatch.code)
+      return
+    }
+    if (references.data?.length && referenceFilter.toUpperCase() === value.toUpperCase()) {
+      setPickerOpen(true)
+      return
+    }
     setSearch(value)
+    setPickerOpen(false)
     setParams(value ? { referencia: value } : {})
   }
 
   function selectReference(value: string) {
     setInput(value)
     setSearch(value)
+    setPickerOpen(false)
     setParams({ referencia: value })
   }
 
@@ -65,28 +88,27 @@ export function TraceabilityPage() {
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
       <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Mapa operativo interactivo</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Historial operativo</p>
           <h1 className="mt-1 text-2xl font-bold">Trazabilidad transdisciplinaria</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate">Explora cómo Producción, Inventario, Gestión comercial, Logística, Transporte, Punto de venta y Supervisión construyen un mismo historial.</p>
+          <p className="mt-1 max-w-3xl text-sm text-slate">Busca una referencia o un producto y sigue su recorrido entre las áreas de la operación.</p>
         </div>
         {query.data?.length ? <div className="flex flex-wrap gap-2">{areas.map((area) => <span className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider" key={area} style={{ background: areaStyles[area].soft, color: areaStyles[area].color }}>{areaStyles[area].label}</span>)}</div> : null}
       </header>
 
-      <form className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-white p-4 shadow-sm sm:flex-row" onSubmit={submit}>
-        <label className="relative flex-1"><Search className="absolute left-3 top-2.5 size-4 text-slate" aria-hidden="true" /><input className="h-9 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" placeholder="Ejemplo: LEC-KOT-20260711-001" value={input} onChange={(event) => setInput(event.target.value)} /></label>
-        <button className="h-9 rounded-lg bg-primary px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-container" type="submit">Construir mapa</button>
-      </form>
+      <section className="rounded-2xl border border-border-subtle bg-white p-4 shadow-sm">
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submit}>
+          <label className="relative flex-1"><span className="sr-only">Buscar referencia o producto</span><Search className="absolute left-3 top-2.5 size-4 text-slate" aria-hidden="true" /><input className="h-9 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" placeholder="Busca por código de lote, despacho, incidencia o producto" value={input} onChange={(event) => { setInput(event.target.value); setPickerOpen(true) }} onFocus={() => setPickerOpen(true)} /></label>
+          <button className="h-9 rounded-lg bg-primary px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-primary-container" type="submit">Ver recorrido</button>
+        </form>
+        {pickerOpen ? <ReferencePicker references={references.data ?? []} isPending={references.isPending} isError={references.isError} filter={referenceFilter} onSelect={selectReference} onRetry={() => references.refetch()} /> : <button className="mt-3 text-xs font-semibold text-primary hover:underline" onClick={() => setPickerOpen(true)} type="button">Explorar otras referencias</button>}
+      </section>
 
       {!search ? (
-        <section className="grid min-h-[500px] place-items-center rounded-2xl border border-border-subtle bg-white p-8 text-center shadow-sm">
+        <section className="grid min-h-[250px] place-items-center rounded-2xl border border-border-subtle bg-white p-8 text-center shadow-sm">
           <div className="max-w-xl">
             <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-primary"><GitBranch className="size-7" /></span>
-            <h2 className="mt-4 text-lg font-bold">Selecciona una historia para construir el mapa</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate">Cada referencia conecta automáticamente los eventos generados por los diferentes módulos y actores.</p>
-            <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-              <button className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left text-xs text-primary transition hover:-translate-y-0.5 hover:shadow-md" onClick={() => selectReference('LEC-KOT-20260711-001')} type="button"><strong className="block font-mono">LEC-KOT-20260711-001</strong><span className="mt-1 block text-blue-700">Leche con diferencia cerrada</span></button>
-              <button className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs text-amber-800 transition hover:-translate-y-0.5 hover:shadow-md" onClick={() => selectReference('DES-20260915-004')} type="button"><strong className="block font-mono">DES-20260915-004</strong><span className="mt-1 block">Cuyes actualmente en transporte</span></button>
-            </div>
+            <h2 className="mt-4 text-lg font-bold">Elige una referencia para ver su recorrido</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate">Busca por producto o código, o selecciona una de las referencias recientes que aparecen arriba.</p>
           </div>
         </section>
       ) : query.isPending ? (
@@ -94,7 +116,7 @@ export function TraceabilityPage() {
       ) : query.isError ? (
         <section className="grid min-h-[500px] place-items-center rounded-2xl border border-red-200 bg-white text-center"><div><AlertCircle className="mx-auto size-8 text-red-500" /><p className="mt-3 text-sm font-semibold">No se pudo consultar la trazabilidad.</p><button className="mt-4 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white" onClick={() => query.refetch()} type="button">Reintentar</button></div></section>
       ) : query.data.length === 0 ? (
-        <section className="grid min-h-[500px] place-items-center rounded-2xl border border-border-subtle bg-white text-center"><div><GitBranch className="mx-auto size-10 text-slate-400" /><h2 className="mt-3 font-semibold">Sin eventos relacionados</h2><p className="mt-1 text-sm text-slate">Busca un lote, solicitud, despacho o incidencia.</p></div></section>
+        <section className="grid min-h-[300px] place-items-center rounded-2xl border border-border-subtle bg-white p-6 text-center"><div><GitBranch className="mx-auto size-10 text-slate-400" /><h2 className="mt-3 font-semibold">Sin eventos relacionados</h2><p className="mt-1 text-sm text-slate">Prueba con una referencia de la lista o busca otro producto.</p><button className="mt-4 text-xs font-semibold text-primary hover:underline" onClick={() => setPickerOpen(true)} type="button">Ver referencias</button></div></section>
       ) : (
         <>
           <section className="grid gap-4 rounded-2xl border border-border-subtle bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -114,6 +136,30 @@ export function TraceabilityPage() {
       )}
     </div>
   )
+}
+
+const referenceLabels: Record<TraceabilityReference['kind'], string> = {
+  production: 'Lote de producción',
+  request: 'Solicitud',
+  dispatch: 'Despacho',
+  incident: 'Incidencia',
+}
+
+function ReferencePicker({ references, isPending, isError, filter, onSelect, onRetry }: {
+  references: TraceabilityReference[]
+  isPending: boolean
+  isError: boolean
+  filter: string
+  onSelect: (code: string) => void
+  onRetry: () => void
+}) {
+  return <div className="mt-4 border-t border-slate-100 pt-4">
+    <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xs font-bold uppercase tracking-wider text-slate">{filter ? 'Resultados de búsqueda' : 'Referencias recientes'}</h2><span className="text-xs text-slate">{references.length} referencias</span></div>
+    {isPending ? <p className="flex items-center gap-2 text-xs text-slate"><LoaderCircle className="size-4 animate-spin" />Cargando referencias...</p>
+      : isError ? <p className="text-xs text-red-600">No se pudieron cargar las referencias. <button className="font-semibold underline" onClick={onRetry} type="button">Reintentar</button></p>
+      : references.length === 0 ? <p className="text-xs text-slate">No hay referencias para esta búsqueda y centro. Prueba otro producto o código.</p>
+        : <ul className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">{references.map((reference) => <li key={`${reference.kind}-${reference.code}`}><button className="flex h-full w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left transition hover:border-primary hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => onSelect(reference.code)} type="button"><span className="min-w-0"><span className="block truncate font-mono text-xs font-bold text-primary">{reference.code}</span><span className="mt-0.5 block truncate text-xs text-ink">{reference.product_name} · {reference.center_name}</span><span className="mt-0.5 block text-[10px] text-slate">{referenceLabels[reference.kind]}</span></span><ArrowRight className="size-4 shrink-0 text-slate" aria-hidden="true" /></button></li>)}</ul>}
+  </div>
 }
 
 function Summary({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {

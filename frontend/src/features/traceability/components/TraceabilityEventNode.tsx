@@ -19,6 +19,8 @@ export type TraceabilityNodeData = {
   label: string
   sequence: number
   active: boolean
+  targetPosition: Position
+  sourcePosition: Position
 }
 
 export type TraceabilityGraphNode = Node<TraceabilityNodeData, 'traceabilityEvent'>
@@ -49,8 +51,8 @@ export function TraceabilityEventNode({ data, selected }: NodeProps<Traceability
         '--tw-ring-color': `${style.color}28`,
       } as React.CSSProperties}
     >
-      <Handle className="!size-2 !border-0 !opacity-0" position={Position.Left} type="target" />
-      <Handle className="!size-2 !border-0 !opacity-0" position={Position.Right} type="source" />
+      <Handle className="!size-2 !border-0 !opacity-0" position={data.targetPosition} type="target" />
+      <Handle className="!size-2 !border-0 !opacity-0" position={data.sourcePosition} type="source" />
       <div className="flex items-start justify-between gap-2">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: style.soft, color: style.color }}>
           <Icon className="size-[18px]" aria-hidden="true" />
