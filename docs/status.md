@@ -15,8 +15,8 @@ El trabajo de IA profunda continúa en otra sesión y no se detalla aquí.
 | Frontend, vitest | 56 pasaron en 8 archivos |
 | Frontend, tsc | Sin errores |
 
-Hay **54 archivos sin commitear**: 40 en staging y 14 en cambios (6 modificaciones nuevas, 4 archivos con
-ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
+Los 54 archivos que estaban pendientes se commitearon el 2026-11-28 (`fab1eac`, `ec68fb0` y `a714b61`). Desde
+entonces el árbol de trabajo está limpio y las pruebas pasan: 131 del backend y 68 del frontend.
 
 ## Módulos
 
@@ -27,9 +27,9 @@ ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
 | Solicitudes | Completo | Lista, nueva y detalle | Completo |
 | Logística | Despachos y recepciones | Despachos y recepciones | Cambia con la integración (D-09, D-10) |
 | Incidencias | Lista, detalle y cierre | Lista y detalle | Pasa a abrirse desde la recepción de campo (D-07) |
-| Trazabilidad | Eventos y referencias | Mapa con búsqueda | Falta dirección explícita (P-07) |
+| Trazabilidad | Eventos y referencias | Mapa con búsqueda | Falta dirección explícita (D-26) |
 | IA | 3 operaciones con Gemini | Panel | En otra sesión |
-| Inicio | — | Datos mock | Pendiente (P-06) |
+| Inicio | — | Datos mock | Pendiente (D-25) |
 | Reportes | No existe | Pantalla vacía | Después de la integración con campo (D-21) |
 | Configuración | No existe | Pantalla vacía | Se oculta del menú (D-20) |
 
@@ -49,7 +49,7 @@ ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
 
 ## Siguientes pasos (en orden)
 
-1. Commitear los 54 archivos en commits lógicos (backend, sistema UI y páginas, marca).
+1. **Hecho el 2026-11-28:** commit de los 54 archivos en tres commits lógicos (backend, sistema UI y páginas, marca).
 2. Confirmar el contenido de Reportes (P-09) antes de construirlo. Todo lo demás ya está decidido (D-01 a D-27); la trazabilidad de cuyes (D-27) es provisional hasta recibir la actualización de campo.
 3. **Hecho el 2026-11-28 (commits `283f8c2` y `e47241c`):** sesión de 12 horas (D-23) con renovación silenciosa,
    401 global con aviso, login sin la llamada a `/auth/me` y esqueleto de carga. Detalle original de la tarea:
