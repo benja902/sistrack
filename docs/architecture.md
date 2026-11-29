@@ -52,11 +52,18 @@ El frontend será responsable de:
 - Asistente inteligente.
 
 
-## Organización esperada
+## Organización real (actualizada el 2026-11-29)
 
-frontend/
+frontend/src/
 
-src/
+├── app/            (router)
+├── components/     (layout/ y ui/: sistema de componentes)
+├── features/       (auth, ai, dashboard, production, inventory, requests, logistics, incidents, traceability)
+├── pages/
+├── services/       (cliente HTTP)
+├── hooks/ · types/ · utils/ · styles/ · test/
+
+La lista siguiente es la organización originalmente prevista y se conserva como referencia:
 
 ├── components/
 ├── layouts/
@@ -98,9 +105,19 @@ El backend manejará:
 - Servicios IA.
 
 
-## Organización esperada
+## Organización real (actualizada el 2026-11-29)
 
 backend/
+
+├── app/api/v1/routes/      (rutas HTTP)
+├── app/modules/            (ai, authentication, catalog, identity, incidents, inventory, logistics, production, requests, traceability)
+├── app/integration/campo/  (adaptadores de solo lectura sobre las vistas admin_read del sistema de campo)
+├── app/core · app/db       (configuración, seguridad, sesión de base de datos)
+├── alembic/                (migraciones)
+├── sql/campo/              (vistas del contrato con campo y datos de referencia)
+└── tests/
+
+La lista siguiente es la organización originalmente prevista y se conserva como referencia:
 
 ├── auth/
 ├── users/

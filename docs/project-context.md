@@ -5,6 +5,11 @@
 Sistema de información para mejorar la trazabilidad en productos de los centros de producción de Kotosh y Canchán, 2026.
 
 
+> **Actualización 2026-11-29:** el proyecto está formado por dos sistemas: **campo (SITRAP)**, donde se registra la
+> operación de leche y cuyes, y **administración (este repositorio)**, que supervisa, abre incidencias por
+> diferencia, ofrece IA y trazabilidad, y **lee** los datos de campo. Ver `docs/decisions.md` e
+> `docs/integracion-campo.md`. Lo que sigue describe el objetivo general del proyecto.
+
 # 1. Descripción general
 
 El proyecto consiste en desarrollar un sistema de información web que permita registrar, gestionar y consultar la trazabilidad de productos generados en los centros de producción de Kotosh y Canchán.

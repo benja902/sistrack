@@ -1,76 +1,93 @@
 # Estado del proyecto
 
-Última actualización: 2026-11-29. Decisiones vigentes: [decisions.md](decisions.md).
+Última actualización: 2026-11-29. Decisiones: [decisions.md](decisions.md). Integración con campo:
+[integracion-campo.md](integracion-campo.md). Guía para retomar el trabajo: `CLAUDE.md` en la raíz.
 
-## Etapa actual
+## En una frase
 
-**Integración de administración con el sistema de campo (SITRAP)**. Administración se mantiene como portal propio y
-pasa a **leer** los datos de campo (D-29). El trabajo de IA profunda continúa en otra sesión y no se detalla aquí.
+Administración (este repositorio) es un portal propio de supervisión, incidencias por diferencia, trazabilidad e IA que
+**lee** los datos que registra el sistema de campo (SITRAP, de otro desarrollador) desde una base compartida en
+Supabase. Hoy lee **leche** (producción, despachos y recepciones) y falta **cuyes**, trazabilidad e incidencias.
 
-**Hallazgo del 2026-11-29:** la rama `main` de campo (28 de noviembre, 110 commits) ya incluye cuyes completo
-(inventario por poza con Kardex y ventas), los roles GALPONERO y DIRECTOR, el panel de Dirección y la trazabilidad
-visual de lotes. Antes se había revisado la rama `agente-backend` (2 de octubre), que está desactualizada.
-El detalle está en el documento compartido "SITRAP + Sitrack: acuerdo de integración".
+## Dónde está el código
 
-## Verificación (2026-11-27)
+| Qué | Dónde |
+| --- | --- |
+| Rama de trabajo | `integracion-campo` (la integración y todo lo posterior al 2026-11-29) |
+| Punto de retorno | etiqueta `estado-pre-integracion` (commit `14e49a8`), también en GitHub |
+| `main` local | 12 commits por delante de GitHub; **no se ha subido** a propósito (Vercel podría desplegarlo) |
+| Sistema de campo | https://github.com/leonardopablo/SITRAP, rama `main` (no `agente-backend`, que está desactualizada) |
+
+## Verificación (2026-11-29)
 
 | Comprobación | Resultado |
 | --- | --- |
-| Backend, pytest | 120 pasaron, 5 omitidas |
-| Frontend, vitest | 56 pasaron en 8 archivos |
-| Frontend, tsc | Sin errores |
+| Backend, pytest | 144 pasaron, 7 omitidas (las omitidas necesitan una base de campo de referencia) |
+| Backend, ruff | 1 error que ya existía (línea larga en `tests/test_traceability.py`) |
+| Frontend, vitest | 68 pasaron |
+| Frontend, tsc y eslint | Sin errores |
 
-Los 54 archivos que estaban pendientes se commitearon el 2026-11-28 (`fab1eac`, `ec68fb0` y `a714b61`). Desde
-entonces el árbol de trabajo está limpio y las pruebas pasan: 131 del backend y 68 del frontend.
+La migración `20261128_0010` (cuyes propios de administración) **no se ha aplicado a ninguna base de datos**.
 
 ## Módulos
 
-| Módulo | Backend | Frontend | Estado |
-| --- | --- | --- | --- |
-| Producción | Leche y cuyes (cuyes: GET/POST, entrada automática a inventario) | Lista con selector Leche/Cuyes y detalle de leche | Pasa a leer de campo (D-28). El registro propio de cuyes queda sin uso |
-| Inventario | Existencias y movimientos (`SALE`, `MORTALITY`, `PRODUCTION`) | Existencias y movimientos, con entradas | Pasa a leer el Kardex de campo; falta decidir la clasificación (P-10) |
-| Solicitudes | Completo | Lista, nueva y detalle | Pasa a leer las ventas de campo (D-28) |
-| Logística | Despachos y recepciones | Despachos y recepciones | Cambia con la integración (D-09, D-10) |
-| Incidencias | Lista, detalle y cierre | Lista y detalle | Propia de administración (D-31); se abrirá desde la recepción de campo (D-07) |
-| Trazabilidad | Eventos y referencias | Mapa con búsqueda | Falta dirección explícita (D-26) |
-| IA | 3 operaciones con Gemini | Panel | En otra sesión |
-| Inicio | — | Datos mock | Pendiente (D-25) |
-| Reportes | No existe | Pantalla vacía | Después de la integración con campo (D-21) |
-| Configuración | No existe | Pantalla vacía | Se oculta del menú (D-20) |
+| Módulo | Estado |
+| --- | --- |
+| Producción de leche | Lee de campo (adaptador `app/integration/campo/milk.py`) con `DATA_SOURCE=campo` |
+| Logística (despachos y recepciones de leche) | Lee de campo (`.../logistics.py`) |
+| Producción, Inventario, Solicitudes y Logística de **cuyes** | Flujo local congelado (D-33). Falta leer de campo, en este orden: Inventario, Ventas, conteos |
+| Incidencias | Propia de administración. Falta abrirlas desde la diferencia de recepción: depende de D-18 (campo) |
+| Trazabilidad | Pendiente: reconstruir con conformidades y correcciones de campo y las tres vistas (D-26) |
+| IA | 3 operaciones con Gemini. El trabajo de IA profunda continúa en otra sesión |
+| Inicio | Datos mock; pasa a datos reales después de Reportes (D-25) |
+| Reportes | Pantalla explicativa; se construye después de la integración (D-21) |
+| Configuración | Oculta del menú (D-20) |
+| Sesión y login | 12 horas con renovación silenciosa, 401 global con aviso y esqueleto de carga (D-23) |
+| Menú | Inicio, Operación (Producción, Inventario, Solicitudes, Logística), Incidencias, Trazabilidad, Reportes (D-19) |
 
-## Incoherencias corregidas el 2026-11-28
+## Qué se hizo y dónde
 
-- Producción con cuyes: `functional-scenarios.md` decía solo leche; ahora dice leche y cuyes.
-- Conductor: ya no se dice que no es usuario; tiene cuenta (D-10).
-- Roles: unificados con campo (D-11).
-- `decisions.md` y `status.md` creados; antes no había registro de decisiones ni de estado.
-
-## Incoherencias abiertas
-
-- El registro propio de producción de cuyes y el movimiento `PRODUCTION` (commits `49fc7cd` y `388d031`) quedan
-  sin uso por D-28; falta decidir cuándo retirarlos junto con la migración `20261128_0010`.
-- La clasificación de cuyes de administración (7 categorías) no coincide con la de campo (P-10).
-- Los documentos antiguos de este repositorio aún describen cuyes como parte de administración.
-- Lote 1 a 1 con despacho en el código actual; la decisión es 1 a N (D-09).
-- `architecture.md` lista carpetas de backend y frontend que no coinciden con las reales.
-- `project-context.md` describe la IA como futura, pero ya está implementada.
-- La trazabilidad de leche hoy se genera con eventos propios; deberá leer la línea de tiempo de campo.
+| Trabajo | Commits |
+| --- | --- |
+| 54 archivos pendientes: rendimiento del backend, sistema de componentes UI, identidad SITRAP | `fab1eac`, `ec68fb0`, `a714b61` |
+| Sesión de 12 horas, renovación, 401 global y esqueleto | `283f8c2`, `e47241c` |
+| Menú agrupado y Configuración oculta | `6c48a94` |
+| Documentos versionados (`docs/` dejó de estar en `.gitignore`) | `66cbc80` |
+| Producción de cuyes propia con entrada a inventario (**sin uso** desde D-28) | `49fc7cd`, `388d031` |
+| Decisiones tras leer la rama `main` de campo | `14e49a8` |
+| Adaptador de producción de leche y vistas `admin_read` | `3b62b59` |
+| Adaptador de despachos y recepciones | `eb9012f` |
 
 ## Siguientes pasos (en orden)
 
-1. **Hecho el 2026-11-28:** commit de los 54 archivos en tres commits lógicos (backend, sistema UI y páginas, marca).
-2. Confirmar las propuestas abiertas: clasificación de cuyes (P-10), incidencias desde el conteo mensual (P-11) y
-   contenido de Reportes (P-09, solo antes de construirlo).
-3. **Hecho el 2026-11-28 (commits `283f8c2` y `e47241c`):** sesión de 12 horas (D-23) con renovación silenciosa,
-   401 global con aviso, login sin la llamada a `/auth/me` y esqueleto de carga. Detalle original de la tarea:
-   renovación silenciosa, manejo global del 401, eliminar la llamada redundante a `/auth/me` en el login
-   y reemplazar "Verificando sesión..." por un esqueleto con la marca.
-4. **Hecho el 2026-11-28 (commit `49fc7cd` y el siguiente de frontend):** movimiento `PRODUCTION` en Inventario y Producción de cuyes con entrada automática. **La migración `20261128_0010` aún no se aplicó a ninguna base de datos** y no se ejecutó la prueba contra PostgreSQL real (`RUN_DATABASE_TESTS=1`).
-5. **En curso, rama `integracion-campo` (2026-11-29):** adaptadores de producción de leche y de Logística (despachos y
-   recepciones) listos y probados contra el esquema real de campo (ver [integracion-campo.md](integracion-campo.md)).
-   Falta: incidencias desde la diferencia, trazabilidad y cuyes. Integración con campo (D-29): que campo cree el esquema `admin_read` y el usuario de solo lectura; un adaptador
-   por módulo en el backend (primero leche, que es lo más parecido); incidencias desde la diferencia; trazabilidad
-   con las conformidades y correcciones de campo; adaptar Inventario y Solicitudes a los datos de cuyes de campo.
-6. **Hecho el 2026-11-28:** menú reorganizado (grupo Operación) y Configuración oculta (D-19, D-20).
-   Reportes sigue en el menú con una pantalla explicativa hasta que se construya (D-21).
-7. Reportes reutilizando métricas y PDF de campo (D-21); después Inicio con datos reales.
+1. **Cuyes, paso 1: Inventario.** Escribir las vistas `v_cuyes_saldos` y `v_cuyes_kardex` contra el esquema real de
+   campo (sembrando datos de prueba con sus comandos o su ORM), el adaptador, y adaptar la pantalla de Inventario a la
+   clasificación de campo (D-32). Pantalla de solo consulta.
+2. **Cuyes, paso 2: Ventas.** Vistas y adaptador de órdenes (estados, reserva, pago sin comprobantes, preparación,
+   despacho, entrega; modalidades DIRECTO y PUNTO). La pantalla de Solicitudes pasa a consulta.
+3. **Cuyes, paso 3: conteos físicos** con sus diferencias, y decidir si abren incidencias (P-11).
+4. **Trazabilidad** con los datos de campo y las tres vistas (D-26, D-30).
+5. **Incidencias desde la diferencia** de recepción, cuando campo permita una cantidad recibida distinta (D-18).
+6. **Reportes** reutilizando las métricas y PDF de campo (D-21), y después **Inicio** con datos reales (D-25).
+7. Retirar el código de cuyes propio sin uso y la migración `20261128_0010`, cuando se decida (D-28).
+
+## Lo que depende de tu compañero (campo)
+
+- Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` y el usuario de solo lectura en Supabase.
+- Permitir que la recepción de leche registre una cantidad recibida distinta (D-18).
+- Publicar la base en Supabase. Hasta entonces todo se prueba contra una copia local de su esquema.
+- Confirmar que los centros se llaman `Kotosh` y `Canchán` (códigos `KOTOSH` y `CANCHAN`) en la base compartida.
+
+## Decisiones abiertas
+
+- **P-09:** contenido de Reportes (solo hace falta antes de construirlo).
+- **P-11:** si las diferencias del conteo físico mensual de cuyes abren incidencias.
+
+## Incoherencias abiertas
+
+- El flujo local de cuyes (7 categorías, solicitud, disponibilidad, pago, autorización) no coincide con el de campo. Se
+  deja congelado (D-33); los escenarios de cuyes de `functional-scenarios.md` lo describen y tienen una nota de vigencia.
+- Con `DATA_SOURCE=campo`, los botones que escriben en Logística (confirmar salida, registrar recepción) siguen
+  visibles aunque ya no tendrían efecto. Se resuelve al adaptar las pantallas de cuyes y revisar Logística.
+- `README.md` y los documentos antiguos describen la arquitectura de una sola pieza; la nota de cada uno apunta a
+  `decisions.md` como fuente vigente.

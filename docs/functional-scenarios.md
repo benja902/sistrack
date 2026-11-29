@@ -4,7 +4,9 @@
 
 Este documento explica cómo se relacionan funcionalmente los módulos del sistema y de dónde provienen los datos que se muestran en cada pantalla.
 
-**Vigencia:** las decisiones registradas en `docs/decisions.md` prevalecen sobre este documento. Actualizado el 2026-11-28: Producción registra leche y cuyes, el conductor tiene cuenta (rol TRANSPORTE), los roles son PRODUCCION, TRANSPORTE, RECEPCION y ADMIN, y un lote puede dividirse en varios despachos.
+**Vigencia:** las decisiones registradas en `docs/decisions.md` prevalecen sobre este documento. Actualizado el 2026-11-29: el conductor tiene cuenta (rol TRANSPORTE); los roles son PRODUCCION, TRANSPORTE, RECEPCION, ADMIN, GALPONERO y DIRECTOR; un lote puede dividirse en varios despachos; y **leche y cuyes los registra el sistema de campo**, mientras administración los consulta (D-28).
+
+**Sobre los escenarios de cuyes (secciones 6, 7 y 8 y casos C y D):** describen el flujo que administración construyó antes de conocer el sistema de campo (inventario por 7 categorías; solicitud, disponibilidad, pago y autorización). Ese flujo local queda **congelado**. La referencia vigente para cuyes es la del sistema de campo: inventario por galpón, poza y lote con Kardex; ventas con reserva, pago, preparación, PIN y las modalidades DIRECTO (recojo con PIN) y PUNTO (traslado con conductor a un punto de venta). Su descripción está en `CUYES_ETAPA1.md` y `CUYES_ETAPA2.md` del repositorio de campo, y la clasificación de cuyes que se usará es la suya (D-32).
 
 Debe utilizarse junto con:
 

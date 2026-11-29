@@ -40,7 +40,27 @@ pasar de una fuente a otra sin cambiar código.
 | Despachos y recepciones de leche (lista y detalle) | **Hecho**: adaptador `app/integration/campo/logistics.py` |
 | Incidencias desde la diferencia | Pendiente: `v_entregas.difference` ya calcula recibido menos enviado y el adaptador la entrega como `reception.difference`; falta el cambio en la recepción de campo (D-18) y crear la incidencia |
 | Trazabilidad | Pendiente |
-| Cuyes | Pendiente: vistas por escribir y clasificación por decidir (P-10) |
+| Cuyes | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
+
+## Plan para cuyes (decisiones D-32 y D-33)
+
+Cuyes en campo (ver `CUYES_ETAPA1.md` y `CUYES_ETAPA2.md` en el repositorio de campo) tiene: galpones, pozas, lotes,
+ocupaciones, saldos por categoría y calidad, Kardex, conteos físicos y ventas con reserva, pago, preparación, despacho y
+entrega. Tablas principales: `cuyes_shed`, `cuyes_pen`, `cuyes_cuylot`, `cuyes_occupation`, `cuyes_balance`,
+`cuyes_movement`, `cuyes_ledgerline`, `cuyes_physicalcount`, `cuyes_countdetail`, `cuyes_saleorder`, `cuyes_saleline`,
+`cuyes_salereservation`, `cuyes_salepayment`, `cuyes_saledispatch`, `cuyes_saledelivery`.
+
+Orden de trabajo, cada paso con vistas en `admin_read`, adaptador, pantalla de solo consulta y pruebas:
+
+1. **Inventario:** `v_cuyes_saldos` (centro, galpón, poza, propósito, lote, categoría, calidad, cantidad) y
+   `v_cuyes_kardex` (fecha, tipo, poza, lote, categoría, calidad, variación, motivo, autor).
+2. **Ventas:** `v_cuyes_ventas` (orden, estado, modalidad DIRECTO o PUNTO, centro, moneda, total, reserva, estado de pago,
+   fechas) y su detalle. Sin comprobantes, PIN ni hashes.
+3. **Conteos físicos:** `v_cuyes_conteos` (poza, fecha, estado, categoría, calidad, esperado, observado, diferencia).
+
+Estados de una venta en campo: SOLICITADO, AJUSTE_PENDIENTE, RESERVADO, PAGADO, EN_PREPARACION, EN_RUTA, EN_PUNTO,
+ENTREGADO, RECHAZADO, CANCELADO y VENCIDO. Para probar sin esperar a Supabase se siembra el esquema local con sus
+comandos o su ORM, igual que se hizo con leche (`sql/campo/seed_reference_transfers.py`).
 
 ## Probar contra el esquema real de campo (sin tocar sus datos)
 
@@ -69,7 +89,14 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    cd backend; .venv\Scripts\python.exe -m pytest tests/test_campo_milk.py -q
    ```
 
-Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre.
+Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre. Las pruebas de
+integración están en `tests/test_campo_milk.py` y `tests/test_campo_logistics.py`.
+
+**Montar PostgreSQL local para esto (Windows):** hay PostgreSQL 17 instalado en Program Files (carpeta PostgreSQL/17/bin). Un
+clúster desechable se crea con `initdb -D <carpeta> -U postgres -A trust`, se arranca con
+`pg_ctl -D <carpeta> -o "-p 55440" -l pg.log start` (en segundo plano) y se crea la base con
+`psql -h 127.0.0.1 -p 55440 -U postgres -c "create database sitrap_ref"`. Ese clúster es de pruebas: nunca contiene
+datos reales y se puede borrar y recrear.
 
 ## Cómo se traduce una entrega de campo
 

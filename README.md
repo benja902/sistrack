@@ -64,6 +64,24 @@ El repositorio incluye `vercel.json` para desplegar el frontend Vite y la API Fa
 
 Después del despliegue, verifique `https://SU-DOMINIO.vercel.app/api/v1/health`.
 
+## Documentación
+
+Empezar por [`CLAUDE.md`](CLAUDE.md) y [`docs/status.md`](docs/status.md).
+
+| Documento | Para qué |
+| --- | --- |
+| [`docs/decisions.md`](docs/decisions.md) | Decisiones funcionales vigentes (fuente de verdad) |
+| [`docs/status.md`](docs/status.md) | Estado, pendientes y siguientes pasos |
+| [`docs/integracion-campo.md`](docs/integracion-campo.md) | Cómo administración lee el sistema de campo |
+| [`docs/project-context.md`](docs/project-context.md), [`modules.md`](docs/modules.md), [`functional-scenarios.md`](docs/functional-scenarios.md), [`architecture.md`](docs/architecture.md) | Contexto, módulos, escenarios y arquitectura (con notas de vigencia) |
+| [`AI_MODULE.md`](AI_MODULE.md) | Módulo de IA |
+
+## Integración con el sistema de campo
+
+Administración lee leche (y más adelante cuyes) del sistema de campo mediante vistas SQL de solo lectura.
+`DATA_SOURCE=local` (por defecto) usa las tablas propias; `DATA_SOURCE=campo` usa `CAMPO_DATABASE_URL`.
+Detalle y pruebas en [`docs/integracion-campo.md`](docs/integracion-campo.md).
+
 ## Alcance actual
 
 El módulo IA inicial está documentado en [AI_MODULE.md](AI_MODULE.md):

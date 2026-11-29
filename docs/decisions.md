@@ -1,6 +1,6 @@
 # Decisiones funcionales
 
-Última actualización: 2026-11-29 (revisión tras leer la rama `main` de campo).
+Última actualización: 2026-11-29 (revisión tras leer la rama `main` de campo y confirmar la clasificación de cuyes).
 
 Este documento es la fuente de verdad para las decisiones funcionales del proyecto. Si otro documento
 (`project-context.md`, `modules.md`, `functional-scenarios.md`) contradice lo escrito aquí, **prevalece este**.
@@ -97,18 +97,28 @@ Acuerdo completo entre ambas partes: documento compartido "SITRAP + Sitrack: acu
   sus pozas y lotes de origen.
 - **D-31** Lo que sigue siendo propio de administración: **incidencias por diferencia**, **IA** y la cuenta ADMIN.
   Campo no tiene diferencia en la recepción de leche ni de cuyes; solo diferencias de conteo físico mensual en cuyes.
+- **D-32** **Clasificación de cuyes: se adopta la de campo** (confirmada por el usuario el 2026-11-29). Las pantallas de
+  administración muestran categoría MACHO, HEMBRA o LACTANTE, calidad A, B, C o SIN_CLASIFICAR, y el propósito de la poza
+  (Maternidad, Recría Machos, Recría Hembras, Acabado o Enfermería). Las 7 categorías anteriores de administración
+  (Adultos H/M, Lactantes, Destete H/M, Juvenil H/M) quedan fuera de uso. Cierra la propuesta P-10.
+- **D-33** **El flujo local de cuyes queda congelado.** Inventario, Solicitudes y Logística de cuyes en administración
+  siguen funcionando con `DATA_SOURCE=local` como respaldo y para demostraciones, pero no reciben funciones nuevas.
+  Se adapta la lectura de campo en este orden: 1) Inventario (saldos por galpón, poza, lote, categoría y calidad, y
+  Kardex), 2) Ventas (órdenes, reserva, pago sin comprobantes, preparación, despacho y entrega, en las modalidades
+  DIRECTO y PUNTO), 3) conteos físicos con sus diferencias. Al adaptar esas pantallas pasan a ser de solo consulta y
+  dejan de ofrecer botones que escriben.
+
 
 ---
 
 ## 2. Propuestas pendientes de confirmar
 
 Estas tienen una recomendación, pero aún no están confirmadas. Las anteriores propuestas P-01, P-02, P-06, P-07
-y P-08 pasaron a decisiones D-23 a D-27 (D-27 ya fue reemplazada por D-30). Reportes se construye después de la integración, así que P-09 puede
+y P-08 pasaron a decisiones D-23 a D-27 (D-27 ya fue reemplazada por D-30) y P-10 pasó a D-32. Reportes se construye después de la integración, así que P-09 puede
 confirmarse más adelante sin bloquear nada.
 
 | # | Tema | Recomendación |
 | --- | --- | --- |
-| P-10 | Clasificación de cuyes en las pantallas | Usar la de campo (macho, hembra o lactante, con calidad A/B/C/sin clasificar y propósito de la poza) en lugar de las 7 categorías anteriores de administración. Confirmar con el compañero cuál refleja la operación real. |
 | P-11 | Incidencias de cuyes | Decidir si las diferencias del **conteo físico mensual** de cuyes (esperado vs observado) también abren una incidencia, ya que en cuyes la recepción no admite diferencia. |
 | P-09 | Contenido de Reportes (D-21) | 1) Producción por periodo y centro (leche en litros, cuyes por categoría). 2) Despachos y recepciones: enviado vs recibido, conformes, con diferencia y pendientes en camino. 3) Incidencias: abiertas y cerradas, tiempo de cierre y diferencia acumulada por centro y producto. 4) Inventario de cuyes: existencia, reservado y disponible por categoría y centro, con los movimientos del periodo. Filtros por centro, producto y fechas. Exportación a CSV, y PDF donde campo ya lo ofrece (leche). Sin gráficos complejos. |
 

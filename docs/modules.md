@@ -1,8 +1,12 @@
 # Módulos del Sistema
 
 > Decisiones vigentes en `docs/decisions.md`; estado en `docs/status.md`. Alcance: leche y cuyes (maíz es
-> ampliación futura). Producción e Inventario manejan ambos productos; cada producción genera una entrada de
-> inventario. Reportes está pendiente y Configuración queda oculta del menú hasta que existan más roles.
+> ampliación futura).
+>
+> **Actualización 2026-11-29:** Producción, Inventario, Solicitudes y Logística pasan a ser pantallas de **consulta**
+> sobre los datos que registra el sistema de campo (D-28 y D-29). Lo propio de administración es Incidencias
+> (por diferencia), la IA, Trazabilidad (con los datos de campo) y, después, Reportes e Inicio. El menú está
+> agrupado (D-19): Inicio, Operación, Incidencias, Trazabilidad y Reportes; Configuración está oculta (D-20).
 
 
 # 1. Inicio
