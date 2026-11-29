@@ -4,17 +4,12 @@ import { createBrowserRouter } from 'react-router-dom'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { ProtectedRoute, PublicOnlyRoute } from '@/features/auth/components/AuthRoute'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
-import { EmptyModulePage } from '@/pages/EmptyModulePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { ReportsPage } from '@/pages/ReportsPage'
 
 function lazyPage(load: () => Promise<ComponentType>) {
   return async () => ({ Component: await load() })
 }
-
-const administrationRoutes = [
-  'reportes',
-  'configuracion',
-]
 
 export const router = createBrowserRouter([
   {
@@ -49,7 +44,7 @@ export const router = createBrowserRouter([
               return { Component: TraceabilityPage }
             },
           },
-          ...administrationRoutes.map((path) => ({ path, element: <EmptyModulePage /> })),
+          { path: 'reportes', element: <ReportsPage /> },
         ],
       },
     ],

@@ -1,8 +1,34 @@
 import { X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
-import { administrationNavigation } from '@/components/layout/navigation'
+import {
+  administrationNavigation,
+  isNavigationGroup,
+  type NavigationItem,
+} from '@/components/layout/navigation'
 import { cn } from '@/utils/cn'
+
+function SidebarLink({ item, onNavigate }: { item: NavigationItem; onNavigate?: () => void }) {
+  const { icon: Icon, label, path } = item
+  return (
+    <NavLink
+      to={path}
+      end={path === '/'}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors',
+          isActive
+            ? 'bg-primary-container font-medium text-white shadow-sm'
+            : 'font-normal text-emerald-100/75 hover:bg-white/10 hover:text-white',
+        )
+      }
+    >
+      <Icon className="size-[19px] shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </NavLink>
+  )
+}
 
 type SidebarProps = {
   className?: string
@@ -46,25 +72,25 @@ export function Sidebar({ className, onClose, onNavigate }: SidebarProps) {
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/40">
           Portal administrativo
         </p>
-        {administrationNavigation.map(({ icon: Icon, label, path }) => (
-          <NavLink
-            key={path}
-            to={path}
-            end={path === '/'}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors',
-                isActive
-                  ? 'bg-primary-container font-medium text-white shadow-sm'
-                  : 'font-normal text-emerald-100/75 hover:bg-white/10 hover:text-white',
-              )
-            }
-          >
-            <Icon className="size-[19px] shrink-0" aria-hidden="true" />
-            <span>{label}</span>
-          </NavLink>
-        ))}
+        {administrationNavigation.map((entry) =>
+          isNavigationGroup(entry) ? (
+            <div
+              key={entry.label}
+              role="group"
+              aria-label={entry.label}
+              className="my-2 space-y-1 border-y border-white/10 py-3"
+            >
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/40">
+                {entry.label}
+              </p>
+              {entry.items.map((item) => (
+                <SidebarLink key={item.path} item={item} onNavigate={onNavigate} />
+              ))}
+            </div>
+          ) : (
+            <SidebarLink key={entry.path} item={entry} onNavigate={onNavigate} />
+          ),
+        )}
       </nav>
     </aside>
   )
