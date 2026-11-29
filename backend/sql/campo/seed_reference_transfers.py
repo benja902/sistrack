@@ -62,8 +62,9 @@ def operation(owner, kind, entity):
     )
 
 
-def make_transfer(code, quantity, received):
-    transfer = Transfer.objects.create(code=code, creator=producer, state="RECIBIDO")
+def make_transfer(code, quantity, received=None, state="RECIBIDO", picked_up=True):
+    """received=None means no reception yet; picked_up=False means the driver has not collected it."""
+    transfer = Transfer.objects.create(code=code, creator=producer, state=state)
     version = TransferVersion.objects.create(
         transfer=transfer, number=1, origin=center, destination=point, emitter=producer,
         driver=driver, receiver=receiver, state="BORRADOR",
@@ -76,10 +77,12 @@ def make_transfer(code, quantity, received):
     version.save()
     transfer.current_version = version
     transfer.save()
-    for stage, who, quantity_seen in (
-        ("RECOGIDA", driver, quantity),
-        ("RECEPCION", receiver, received),
-    ):
+    stages = []
+    if picked_up:
+        stages.append(("RECOGIDA", driver, quantity))
+    if received is not None:
+        stages.append(("RECEPCION", receiver, received))
+    for stage, who, quantity_seen in stages:
         conformity = Conformity.objects.create(
             version=version, stage=stage, user=who, occurred_at=now,
             operation=operation(who, f"TRANSFER_{stage}", transfer.id),
@@ -92,4 +95,6 @@ def make_transfer(code, quantity, received):
 
 make_transfer("ENT-DEMO-001", Decimal("3.000"), Decimal("3.000"))
 make_transfer("ENT-DEMO-002", Decimal("2.000"), Decimal("1.500"))
+make_transfer("ENT-DEMO-003", Decimal("1.000"), None, state="EN_CAMINO")
+make_transfer("ENT-DEMO-004", Decimal("0.500"), None, state="PENDIENTE_RECOGIDA", picked_up=False)
 print("transfers:", Transfer.objects.count())

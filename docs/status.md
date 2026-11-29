@@ -66,9 +66,9 @@ entonces el árbol de trabajo está limpio y las pruebas pasan: 131 del backend 
    renovación silenciosa, manejo global del 401, eliminar la llamada redundante a `/auth/me` en el login
    y reemplazar "Verificando sesión..." por un esqueleto con la marca.
 4. **Hecho el 2026-11-28 (commit `49fc7cd` y el siguiente de frontend):** movimiento `PRODUCTION` en Inventario y Producción de cuyes con entrada automática. **La migración `20261128_0010` aún no se aplicó a ninguna base de datos** y no se ejecutó la prueba contra PostgreSQL real (`RUN_DATABASE_TESTS=1`).
-5. **En curso, rama `integracion-campo` (2026-11-29):** adaptador de producción de leche listo y probado contra el
-   esquema real de campo (ver [integracion-campo.md](integracion-campo.md)); vistas de entregas y conformidades
-   escritas. Falta: adaptador de Logística, incidencias, trazabilidad y cuyes. Integración con campo (D-29): que campo cree el esquema `admin_read` y el usuario de solo lectura; un adaptador
+5. **En curso, rama `integracion-campo` (2026-11-29):** adaptadores de producción de leche y de Logística (despachos y
+   recepciones) listos y probados contra el esquema real de campo (ver [integracion-campo.md](integracion-campo.md)).
+   Falta: incidencias desde la diferencia, trazabilidad y cuyes. Integración con campo (D-29): que campo cree el esquema `admin_read` y el usuario de solo lectura; un adaptador
    por módulo en el backend (primero leche, que es lo más parecido); incidencias desde la diferencia; trazabilidad
    con las conformidades y correcciones de campo; adaptar Inventario y Solicitudes a los datos de cuyes de campo.
 6. **Hecho el 2026-11-28:** menú reorganizado (grupo Operación) y Configuración oculta (D-19, D-20).

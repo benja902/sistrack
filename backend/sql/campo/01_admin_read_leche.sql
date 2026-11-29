@@ -93,6 +93,8 @@ join catalog_presentation pres        on pres.id = line.presentation_id
 where t.state <> 'BORRADOR';
 
 -- Una fila por entrega, con lo enviado, lo recogido y lo recibido.
+-- Incluye también las canceladas (state = 'CANCELADO'); administración decide si las muestra.
+-- Regla del contrato: las columnas nuevas se agregan siempre AL FINAL de la vista.
 -- received_quantity es la cantidad aceptada en la etapa RECEPCION; difference = recibido - enviado.
 -- Mientras no exista recepción, received_quantity y difference son NULL (nunca cero).
 create or replace view admin_read.v_entregas as
@@ -123,7 +125,16 @@ select
     rec.occurred_at             as received_at,
     rec.user_id                 as received_by_id,
     rec.quantity                as received_quantity,
-    case when rec.quantity is null then null else rec.quantity - sent.quantity end as difference
+    case when rec.quantity is null then null else rec.quantity - sent.quantity end as difference,
+    first_line.product_id,
+    first_line.product_code,
+    first_line.product_name,
+    first_line.unit,
+    first_line.production_id,
+    pick_user.name              as picked_up_by_name,
+    rec_user.name               as received_by_name,
+    rec.conformity_id           as received_conformity_id,
+    rec.registered_at           as received_registered_at
 from traceability_transfer t
 join traceability_transferversion v on v.id = t.current_version_id
 join catalog_location origin        on origin.id = v.origin_id
@@ -147,7 +158,8 @@ left join lateral (
     limit 1
 ) pick on true
 left join lateral (
-    select c.occurred_at, c.user_id, sum(d.accepted_quantity) as quantity
+    select c.id as conformity_id, c.occurred_at, c.registered_at, c.user_id,
+           sum(d.accepted_quantity) as quantity
     from traceability_conformity c
     join traceability_transferversion cv on cv.id = c.version_id
     join traceability_conformitydetail d on d.conformity_id = c.id
@@ -155,6 +167,19 @@ left join lateral (
     group by c.id
     limit 1
 ) rec on true
+left join accounts_user pick_user on pick_user.id = pick.user_id
+left join accounts_user rec_user  on rec_user.id = rec.user_id
+left join lateral (
+    select p.id as production_id, pr.id as product_id, pr.code as product_code,
+           pr.name as product_name, pr.unit_id as unit
+    from traceability_transferline line
+    join traceability_lot lot       on lot.id = line.lot_id
+    join production_production p    on p.id = lot.production_id
+    join catalog_product pr         on pr.id = p.product_id
+    where line.version_id = v.id
+    order by lot.code
+    limit 1
+) first_line on true
 where t.state <> 'BORRADOR';
 
 -- Una fila por conformidad física (recogida o recepción) con su autor y sus horas.

@@ -37,8 +37,8 @@ pasar de una fuente a otra sin cambiar código.
 | Módulo | Estado |
 | --- | --- |
 | Producción de leche (lista y detalle) | **Hecho**: adaptador `app/integration/campo/milk.py` |
-| Entregas, recepciones y conformidades de leche | Vistas escritas (`v_entregas`, `v_entregas_lineas`, `v_conformidades`); falta el adaptador de Logística |
-| Incidencias desde la diferencia | Pendiente: `v_entregas.difference` ya calcula recibido menos enviado; falta el cambio en la recepción de campo (D-18) |
+| Despachos y recepciones de leche (lista y detalle) | **Hecho**: adaptador `app/integration/campo/logistics.py` |
+| Incidencias desde la diferencia | Pendiente: `v_entregas.difference` ya calcula recibido menos enviado y el adaptador la entrega como `reception.difference`; falta el cambio en la recepción de campo (D-18) y crear la incidencia |
 | Trazabilidad | Pendiente |
 | Cuyes | Pendiente: vistas por escribir y clasificación por decidir (P-10) |
 
@@ -58,6 +58,9 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    python <este-repo>/backend/sql/campo/seed_reference_transfers.py <ruta-al-repo-de-campo>
    ```
 
+   El script crea cuatro entregas de referencia: recibida conforme, recibida con diferencia (-0,5 L), en camino y
+   pendiente de recogida.
+
 3. Aplicar las vistas: `psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/01_admin_read_leche.sql`
 4. Ejecutar la prueba de integración:
 
@@ -68,9 +71,23 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
 
 Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre.
 
+## Cómo se traduce una entrega de campo
+
+| Campo (`traslado`) | Administración (`DispatchRead`) |
+| --- | --- |
+| PENDIENTE_RECOGIDA | `PENDING`, sin salida |
+| EN_CAMINO | `IN_TRANSIT`, con la recogida del conductor como salida |
+| RECIBIDO | `COMPLETED`, con su recepción |
+| CANCELADO y BORRADOR | No se muestran |
+
+Toda entrega de campo tiene conductor, así que la modalidad es siempre `DRIVER`. Sin recepción, `reception` es `null`:
+nunca se muestra una diferencia de cero. Con recepción, `status` es `CONFORMING` si la diferencia es cero y
+`WITH_DIFFERENCE` si no.
+
 ## Riesgos conocidos
 
-- Los nombres de centros deben coincidir con los que usa el frontend (`Kotosh`, `Canchán`); la documentación de campo
-  advierte de variantes como `Cotosh`. El filtro por centro usa el **código** del centro (`KOTOSH`, `CANCHAN`).
+- Los nombres de centros deben ser `Kotosh` y `Canchán` (confirmado el 2026-11-29) y sus códigos `KOTOSH` y `CANCHAN`,
+  que es lo que usa el filtro. La documentación de campo advierte de variantes como `Cotosh`: si aparece alguna en la
+  base compartida, hay que unificarla en campo.
 - La base de campo todavía no está desplegada en Supabase; hasta entonces solo se prueba contra la copia local.
 - El adaptador no escribe nunca: las producciones se registran en campo.

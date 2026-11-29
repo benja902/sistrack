@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_roles
 from app.db.session import get_session
+from app.integration.campo import logistics as campo_logistics
+from app.integration.campo.db import get_campo_session_if_enabled
 from app.modules.identity.models import User
 from app.modules.logistics.schemas import DispatchCreate, DispatchRead, ReceptionCreate
 from app.modules.logistics.service import (
@@ -31,7 +33,10 @@ def get_dispatches(
     _current_user: Annotated[User, Depends(require_admin_user)],
     center_code: str | None = Query(default=None, max_length=50),
     session: Session = Depends(get_session),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> list[DispatchRead]:
+    if campo_session is not None:
+        return campo_logistics.list_dispatches(campo_session, center_code)
     return list_dispatches(session, center_code)  # type: ignore[return-value]
 
 
@@ -53,8 +58,12 @@ def get_dispatch_detail(
     dispatch_id: UUID,
     _current_user: Annotated[User, Depends(require_admin_user)],
     session: Session = Depends(get_session),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> DispatchRead:
-    dispatch = get_dispatch(session, dispatch_id)
+    if campo_session is not None:
+        dispatch = campo_logistics.get_dispatch(campo_session, dispatch_id)
+    else:
+        dispatch = get_dispatch(session, dispatch_id)
     if dispatch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Despacho no encontrado.")
     return dispatch  # type: ignore[return-value]
@@ -78,7 +87,10 @@ def get_receptions(
     _current_user: Annotated[User, Depends(require_admin_user)],
     center_code: str | None = Query(default=None, max_length=50),
     session: Session = Depends(get_session),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> list[DispatchRead]:
+    if campo_session is not None:
+        return campo_logistics.list_receptions(campo_session, center_code)
     return list_receptions(session, center_code)  # type: ignore[return-value]
 
 
@@ -87,8 +99,12 @@ def get_reception_detail(
     dispatch_id: UUID,
     _current_user: Annotated[User, Depends(require_admin_user)],
     session: Session = Depends(get_session),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> DispatchRead:
-    dispatch = get_dispatch(session, dispatch_id)
+    if campo_session is not None:
+        dispatch = campo_logistics.get_dispatch(campo_session, dispatch_id)
+    else:
+        dispatch = get_dispatch(session, dispatch_id)
     if dispatch is None or dispatch.delivery_mode != "DRIVER" or dispatch.status == "PENDING":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Recepción no encontrada."
