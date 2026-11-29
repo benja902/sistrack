@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from uuid import UUID
 
 import jwt
@@ -8,7 +9,16 @@ from pwdlib import PasswordHash
 from app.core.config import Settings
 
 password_hash = PasswordHash.recommended()
-DUMMY_PASSWORD_HASH = password_hash.hash("sitrack-dummy-password-not-used")
+
+
+@lru_cache(maxsize=1)
+def get_dummy_password_hash() -> str:
+    """Hash used to keep login timing constant for unknown users.
+
+    It is computed on first use instead of at import time so serverless cold
+    starts do not pay for an Argon2 hash before serving any request.
+    """
+    return password_hash.hash("sitrack-dummy-password-not-used")
 
 
 class SecurityConfigurationError(RuntimeError):

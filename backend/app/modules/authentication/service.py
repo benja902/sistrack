@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
-from app.core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
+from app.core.security import get_dummy_password_hash, hash_password, verify_password
 from app.modules.identity.models import Role, User
 
 ADMIN_ROLE_CODE = "ADMINISTRADOR"
@@ -15,14 +15,16 @@ class AdminSeedConfigurationError(RuntimeError):
 def find_active_user_by_email(session: Session, email: str) -> User | None:
     return session.scalar(
         select(User)
-        .options(selectinload(User.role))
+        .options(joinedload(User.role))
         .where(func.lower(User.email) == email.lower(), User.is_active.is_(True))
     )
 
 
 def authenticate_user(session: Session, email: str, password: str) -> User | None:
     user = find_active_user_by_email(session, email)
-    encoded_password = user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH
+    encoded_password = (
+        user.password_hash if user and user.password_hash else get_dummy_password_hash()
+    )
     password_is_valid = verify_password(password, encoded_password)
     if user is None or not user.password_hash or not password_is_valid:
         return None

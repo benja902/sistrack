@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_roles
 from app.core.config import Settings, get_settings
-from app.core.security import create_access_token, hash_password
+from app.core.security import create_access_token, decode_access_token, hash_password
 from app.db.session import get_session
 from app.main import create_app
 from app.modules.authentication.service import (
@@ -121,6 +121,47 @@ def test_me_returns_authenticated_user_with_valid_token() -> None:
     assert response.json()["id"] == str(user.id)
     assert response.json()["name"] == "Abraham"
     assert response.json()["role"]["code"] == "ADMINISTRADOR"
+
+
+def test_refresh_issues_new_token_for_valid_session() -> None:
+    user = admin_user()
+    session = MagicMock(spec=Session)
+    session.scalar.return_value = user
+    settings = auth_settings()
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_settings] = lambda: settings
+    token = create_access_token(user.id, settings)
+
+    response = TestClient(app).post(
+        "/api/v1/auth/refresh",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["token_type"] == "bearer"
+    assert body["user"]["id"] == str(user.id)
+    assert decode_access_token(body["access_token"], settings) == user.id
+
+
+def test_refresh_rejects_missing_or_invalid_token() -> None:
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: MagicMock(spec=Session)
+    app.dependency_overrides[get_settings] = auth_settings
+    client = TestClient(app)
+
+    assert client.post("/api/v1/auth/refresh").status_code == 401
+    assert client.post(
+        "/api/v1/auth/refresh",
+        headers={"Authorization": "Bearer invalid-token"},
+    ).status_code == 401
+
+
+def test_default_session_lasts_twelve_hours(monkeypatch) -> None:
+    monkeypatch.delenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", raising=False)
+
+    assert Settings(_env_file=None).jwt_access_token_expire_minutes == 720
 
 
 def test_me_rejects_missing_or_invalid_token() -> None:

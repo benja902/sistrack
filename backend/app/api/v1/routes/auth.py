@@ -46,6 +46,22 @@ def login(
     return LoginResponse(access_token=token, user=to_session_user(user))
 
 
+@router.post("/refresh", response_model=LoginResponse)
+def refresh(
+    current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> LoginResponse:
+    """Issue a fresh access token for a still-valid session (sliding renewal)."""
+    try:
+        token = create_access_token(current_user.id, settings)
+    except SecurityConfigurationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La autenticación no está configurada correctamente.",
+        ) from error
+    return LoginResponse(access_token=token, user=to_session_user(current_user))
+
+
 @router.get("/me", response_model=SessionUser)
 def me(current_user: Annotated[User, Depends(get_current_user)]) -> SessionUser:
     return to_session_user(current_user)

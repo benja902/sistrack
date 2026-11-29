@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     jwt_secret: str | None = Field(default=None, validation_alias="JWT_SECRET")
     jwt_algorithm: Literal["HS256"] = Field(default="HS256", validation_alias="JWT_ALGORITHM")
     jwt_access_token_expire_minutes: int = Field(
-        default=30,
+        default=720,
         validation_alias="JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
     )
     seed_admin_email: str | None = Field(default=None, validation_alias="SEED_ADMIN_EMAIL")
