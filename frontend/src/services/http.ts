@@ -13,12 +13,23 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null
+
+/** Registers what happens when the API rejects a request made with a stored session token. */
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   const accessToken = getAccessToken()
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
   const response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers })
+
+  if (response.status === 401 && accessToken && path !== '/auth/login') {
+    unauthorizedHandler?.()
+  }
 
   if (!response.ok) {
     let message = `La solicitud a la API falló con estado ${response.status}.`

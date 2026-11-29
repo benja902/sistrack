@@ -10,6 +10,10 @@ export function loginRequest(credentials: LoginCredentials) {
   })
 }
 
+export function refreshRequest() {
+  return apiFetch<LoginResponse>('/auth/refresh', { method: 'POST' })
+}
+
 export function fetchCurrentUser() {
   return apiFetch<AuthUser>('/auth/me')
 }

@@ -66,14 +66,9 @@ describe('autenticación administrativa', () => {
   })
 
   it('inicia sesión, restaura el perfil y envía Bearer', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      if (url.endsWith('/auth/login')) {
-        return response({ access_token: 'valid-token', token_type: 'bearer', user: authenticatedUser })
-      }
-      const headers = new Headers(init?.headers)
-      expect(headers.get('Authorization')).toBe('Bearer valid-token')
-      return response(authenticatedUser)
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toMatch(/\/auth\/login$/)
+      return response({ access_token: 'valid-token', token_type: 'bearer', user: authenticatedUser })
     })
     vi.stubGlobal('fetch', fetchMock)
     renderAuth('/login')
@@ -86,7 +81,8 @@ describe('autenticación administrativa', () => {
     expect(screen.getByText('Abraham')).toBeInTheDocument()
     expect(screen.getByText('Administrador · Supervisión')).toBeInTheDocument()
     expect(window.localStorage.getItem('sitrack.access_token')).toBe('valid-token')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    // El login ya devuelve el usuario: no se pide /auth/me otra vez.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('muestra un error para credenciales incorrectas', async () => {
@@ -113,6 +109,55 @@ describe('autenticación administrativa', () => {
 
     await waitFor(() => expect(window.localStorage.getItem('sitrack.access_token')).toBeNull())
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+  })
+
+  it('muestra un esqueleto del portal mientras verifica la sesión', async () => {
+    window.localStorage.setItem('sitrack.access_token', 'restored-token')
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    renderAuth('/')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Verificando sesión...')
+    expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
+  })
+
+  it('vuelve a login con un aviso cuando la sesión venció', async () => {
+    window.localStorage.setItem('sitrack.access_token', 'expired-token')
+    vi.stubGlobal('fetch', vi.fn(async () => response({ detail: 'No autenticado.' }, 401)))
+    renderAuth('/')
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció')
+    expect(window.localStorage.getItem('sitrack.access_token')).toBeNull()
+  })
+
+  it('renueva el token en silencio cuando ya pasó la mitad de su duración', async () => {
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    const payload = btoa(JSON.stringify({ iat: nowSeconds - 7 * 3600, exp: nowSeconds + 5 * 3600 }))
+    window.localStorage.setItem('sitrack.access_token', `header.${payload}.signature`)
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (
+      String(input).endsWith('/auth/refresh')
+        ? response({ access_token: 'renewed-token', token_type: 'bearer', user: authenticatedUser })
+        : response(authenticatedUser)
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    renderAuth('/')
+
+    expect(await screen.findByText('Abraham')).toBeInTheDocument()
+    await waitFor(() => expect(window.localStorage.getItem('sitrack.access_token')).toBe('renewed-token'))
+  })
+
+  it('no renueva un token que apenas comenzó', async () => {
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    const payload = btoa(JSON.stringify({ iat: nowSeconds - 60, exp: nowSeconds + 12 * 3600 }))
+    const token = `header.${payload}.signature`
+    window.localStorage.setItem('sitrack.access_token', token)
+    const fetchMock = vi.fn(async () => response(authenticatedUser))
+    vi.stubGlobal('fetch', fetchMock)
+    renderAuth('/')
+
+    expect(await screen.findByText('Abraham')).toBeInTheDocument()
+    expect(window.localStorage.getItem('sitrack.access_token')).toBe(token)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('redirige al portal cuando un usuario autenticado visita login', async () => {

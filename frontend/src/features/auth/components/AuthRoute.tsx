@@ -1,20 +1,14 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
-import { useAuth } from '../useAuth'
+import { AppSkeleton } from '@/components/layout/AppSkeleton'
 
-function SessionLoading() {
-  return (
-    <main className="grid min-h-screen place-items-center bg-canvas px-6">
-      <p className="text-sm font-medium text-slate">Verificando sesión...</p>
-    </main>
-  )
-}
+import { useAuth } from '../useAuth'
 
 export function ProtectedRoute() {
   const { status } = useAuth()
   const location = useLocation()
 
-  if (status === 'loading') return <SessionLoading />
+  if (status === 'loading') return <AppSkeleton />
   if (status === 'unauthenticated') {
     return <Navigate replace to="/login" state={{ from: `${location.pathname}${location.search}` }} />
   }
@@ -24,7 +18,7 @@ export function ProtectedRoute() {
 export function PublicOnlyRoute() {
   const { status } = useAuth()
 
-  if (status === 'loading') return <SessionLoading />
+  if (status === 'loading') return <AppSkeleton />
   if (status === 'authenticated') return <Navigate replace to="/" />
   return <Outlet />
 }

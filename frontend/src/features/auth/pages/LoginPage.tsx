@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { ApiError } from '@/services/http'
 
+import { consumeSessionExpired } from '../auth-token'
 import { useAuth } from '../useAuth'
 
 export function LoginPage() {
@@ -15,6 +16,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [sessionExpired] = useState(consumeSessionExpired)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -82,6 +84,12 @@ export function LoginPage() {
               />
             </span>
           </label>
+
+          {sessionExpired && !errorMessage ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
+              Tu sesión venció. Inicia sesión para continuar donde estabas.
+            </p>
+          ) : null}
 
           {errorMessage ? (
             <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
