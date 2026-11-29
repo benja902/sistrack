@@ -1,11 +1,28 @@
 import { apiFetch } from '@/services/http'
 
 import type {
+  CuyBalanceApi,
+  CuyKardexApi,
+  InventoryDataSource,
+} from '../types/cuyes-campo.types'
+import type {
   InventoryExistenceApi,
   InventoryExistenceDetailApi,
   InventoryMovementApi,
   InventoryMovementCreate,
 } from '../types/inventory.types'
+
+export function fetchInventorySource() {
+  return apiFetch<{ data_source: InventoryDataSource }>('/inventory/source')
+}
+
+export function fetchCuyBalances(centerCode?: string) {
+  return apiFetch<CuyBalanceApi[]>(`/inventory/cuyes/saldos${centerQuery(centerCode)}`)
+}
+
+export function fetchCuyKardex(centerCode?: string) {
+  return apiFetch<CuyKardexApi[]>(`/inventory/cuyes/kardex${centerQuery(centerCode)}`)
+}
 
 function centerQuery(centerCode?: string) {
   return centerCode ? `?center_code=${encodeURIComponent(centerCode)}` : ''

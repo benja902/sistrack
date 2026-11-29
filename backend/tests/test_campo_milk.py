@@ -178,7 +178,7 @@ def test_adapter_reads_the_real_field_schema_in_read_only_mode(monkeypatch) -> N
             assert detail is not None
             assert sum(item.liters for item in detail.details) == first.total_liters
 
-            with pytest.raises(Exception, match="read-only|solo lectura"):
+            with pytest.raises(Exception, match="ReadOnlySqlTransaction"):
                 session.execute(text("create table admin_read.no_debe_existir (a int)"))
     finally:
         campo_db.dispose_campo()

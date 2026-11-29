@@ -40,7 +40,8 @@ pasar de una fuente a otra sin cambiar código.
 | Despachos y recepciones de leche (lista y detalle) | **Hecho**: adaptador `app/integration/campo/logistics.py` |
 | Incidencias desde la diferencia | Pendiente: `v_entregas.difference` ya calcula recibido menos enviado y el adaptador la entrega como `reception.difference`; falta el cambio en la recepción de campo (D-18) y crear la incidencia |
 | Trazabilidad | Pendiente |
-| Cuyes | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
+| Cuyes, paso 1: Inventario (saldos y Kardex) | **Hecho**: vistas `02_admin_read_cuyes_inventario.sql`, adaptador `cuyes_inventory.py`, pantallas de solo consulta |
+| Cuyes, pasos 2 y 3 (Ventas, conteos) | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
 
 ## Plan para cuyes (decisiones D-32 y D-33)
 
@@ -52,7 +53,7 @@ entrega. Tablas principales: `cuyes_shed`, `cuyes_pen`, `cuyes_cuylot`, `cuyes_o
 
 Orden de trabajo, cada paso con vistas en `admin_read`, adaptador, pantalla de solo consulta y pruebas:
 
-1. **Inventario:** `v_cuyes_saldos` (centro, galpón, poza, propósito, lote, categoría, calidad, cantidad) y
+1. **Inventario (hecho):** `v_cuyes_saldos` (centro, galpón, poza, propósito, lote, categoría, calidad, cantidad) y
    `v_cuyes_kardex` (fecha, tipo, poza, lote, categoría, calidad, variación, motivo, autor).
 2. **Ventas:** `v_cuyes_ventas` (orden, estado, modalidad DIRECTO o PUNTO, centro, moneda, total, reserva, estado de pago,
    fechas) y su detalle. Sin comprobantes, PIN ni hashes.
@@ -81,7 +82,17 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    El script crea cuatro entregas de referencia: recibida conforme, recibida con diferencia (-0,5 L), en camino y
    pendiente de recogida.
 
-3. Aplicar las vistas: `psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/01_admin_read_leche.sql`
+   Para cuyes, sembrar además: `python <este-repo>/backend/sql/campo/seed_reference_cuyes.py <ruta-al-repo-de-campo>`
+   (dos centros, pozas, lotes, saldos y un Kardex coherentes; no usar `seed_direction_demo`, que solo corre en un clon
+   aislado).
+
+3. Aplicar las vistas, en este orden (la segunda necesita el esquema que crea la primera):
+
+   ```powershell
+   psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/01_admin_read_leche.sql
+   psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/02_admin_read_cuyes_inventario.sql
+   ```
+
 4. Ejecutar la prueba de integración:
 
    ```powershell
@@ -90,13 +101,26 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    ```
 
 Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre. Las pruebas de
-integración están en `tests/test_campo_milk.py` y `tests/test_campo_logistics.py`.
+integración están en `tests/test_campo_milk.py`, `tests/test_campo_logistics.py` y
+`tests/test_campo_cuyes_inventory.py`.
 
 **Montar PostgreSQL local para esto (Windows):** hay PostgreSQL 17 instalado en Program Files (carpeta PostgreSQL/17/bin). Un
 clúster desechable se crea con `initdb -D <carpeta> -U postgres -A trust`, se arranca con
 `pg_ctl -D <carpeta> -o "-p 55440" -l pg.log start` (en segundo plano) y se crea la base con
 `psql -h 127.0.0.1 -p 55440 -U postgres -c "create database sitrap_ref"`. Ese clúster es de pruebas: nunca contiene
 datos reales y se puede borrar y recrear.
+
+## Inventario de cuyes con `DATA_SOURCE=campo`
+
+- Endpoints nuevos: `GET /inventory/source` (indica `local` o `campo`), `GET /inventory/cuyes/saldos` y
+  `GET /inventory/cuyes/kardex`. Con `DATA_SOURCE=local` los dos últimos responden 404.
+- Devuelven la clasificación de campo (D-32): categoría MACHO, HEMBRA o LACTANTE, calidad A, B, C o SIN_CLASIFICAR y
+  propósito de la poza. No se convierten a las 7 categorías antiguas.
+- `v_cuyes_saldos` entrega una fila por cubeta (poza, lote, categoría, calidad); el adaptador omite las que están en cero.
+  `v_cuyes_kardex` entrega una fila por línea del libro con `balance_after` (saldo de la cubeta tras ese movimiento).
+- `POST /inventory/movements` responde 409 con `DATA_SOURCE=campo`: el inventario es de consulta.
+- Frontend: `/inventario` y `/inventario/movimientos` consultan primero `/inventory/source` y muestran la pantalla de
+  campo o la local. Las pantallas de detalle siguen siendo las locales y solo se alcanzan desde el flujo local.
 
 ## Cómo se traduce una entrega de campo
 
@@ -113,6 +137,9 @@ nunca se muestra una diferencia de cero. Con recepción, `status` es `CONFORMING
 
 ## Riesgos conocidos
 
+- Los códigos de centro `KOTOSH` y `CANCHAN` se sembraron así en la copia local. En el comando de demostración de campo los
+  centros aparecen con códigos `0001` y `0002`: hay que confirmar cuáles usa la base real, porque el filtro por centro
+  compara el código.
 - Los nombres de centros deben ser `Kotosh` y `Canchán` (confirmado el 2026-11-29) y sus códigos `KOTOSH` y `CANCHAN`,
   que es lo que usa el filtro. La documentación de campo advierte de variantes como `Cotosh`: si aparece alguna en la
   base compartida, hay que unificarla en campo.

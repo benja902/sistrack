@@ -7,7 +7,8 @@
 
 Administración (este repositorio) es un portal propio de supervisión, incidencias por diferencia, trazabilidad e IA que
 **lee** los datos que registra el sistema de campo (SITRAP, de otro desarrollador) desde una base compartida en
-Supabase. Hoy lee **leche** (producción, despachos y recepciones) y falta **cuyes**, trazabilidad e incidencias.
+Supabase. Hoy lee **leche** (producción, despachos y recepciones) e **inventario de cuyes** (saldos y Kardex); faltan ventas y
+conteos de cuyes, trazabilidad e incidencias.
 
 ## Dónde está el código
 
@@ -22,9 +23,9 @@ Supabase. Hoy lee **leche** (producción, despachos y recepciones) y falta **cuy
 
 | Comprobación | Resultado |
 | --- | --- |
-| Backend, pytest | 144 pasaron, 7 omitidas (las omitidas necesitan una base de campo de referencia) |
+| Backend, pytest | 151 pasaron y 8 omitidas sin base de campo; con la copia local (`CAMPO_TEST_DATABASE_URL`) 154 pasaron y 5 omitidas |
 | Backend, ruff | 1 error que ya existía (línea larga en `tests/test_traceability.py`) |
-| Frontend, vitest | 68 pasaron |
+| Frontend, vitest | 71 pasaron |
 | Frontend, tsc y eslint | Sin errores |
 
 La migración `20261128_0010` (cuyes propios de administración) **no se ha aplicado a ninguna base de datos**.
@@ -35,7 +36,8 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | --- | --- |
 | Producción de leche | Lee de campo (adaptador `app/integration/campo/milk.py`) con `DATA_SOURCE=campo` |
 | Logística (despachos y recepciones de leche) | Lee de campo (`.../logistics.py`) |
-| Producción, Inventario, Solicitudes y Logística de **cuyes** | Flujo local congelado (D-33). Falta leer de campo, en este orden: Inventario, Ventas, conteos |
+| **Inventario de cuyes** | Lee de campo (`.../cuyes_inventory.py`, vistas `02_admin_read_cuyes_inventario.sql`): existencias por poza y lote y Kardex, solo consulta |
+| Producción, Solicitudes y Logística de **cuyes** | Flujo local congelado (D-33). Falta leer de campo, en este orden: Ventas, conteos |
 | Incidencias | Propia de administración. Falta abrirlas desde la diferencia de recepción: depende de D-18 (campo) |
 | Trazabilidad | Pendiente: reconstruir con conformidades y correcciones de campo y las tres vistas (D-26) |
 | IA | 3 operaciones con Gemini. El trabajo de IA profunda continúa en otra sesión |
@@ -57,26 +59,27 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | Decisiones tras leer la rama `main` de campo | `14e49a8` |
 | Adaptador de producción de leche y vistas `admin_read` | `3b62b59` |
 | Adaptador de despachos y recepciones | `eb9012f` |
+| Inventario de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | ver el último commit de la rama |
 
 ## Siguientes pasos (en orden)
 
-1. **Cuyes, paso 1: Inventario.** Escribir las vistas `v_cuyes_saldos` y `v_cuyes_kardex` contra el esquema real de
-   campo (sembrando datos de prueba con sus comandos o su ORM), el adaptador, y adaptar la pantalla de Inventario a la
-   clasificación de campo (D-32). Pantalla de solo consulta.
-2. **Cuyes, paso 2: Ventas.** Vistas y adaptador de órdenes (estados, reserva, pago sin comprobantes, preparación,
+1. **Cuyes, paso 2: Ventas.** Vistas y adaptador de órdenes (estados, reserva, pago sin comprobantes, preparación,
    despacho, entrega; modalidades DIRECTO y PUNTO). La pantalla de Solicitudes pasa a consulta.
-3. **Cuyes, paso 3: conteos físicos** con sus diferencias, y decidir si abren incidencias (P-11).
-4. **Trazabilidad** con los datos de campo y las tres vistas (D-26, D-30).
-5. **Incidencias desde la diferencia** de recepción, cuando campo permita una cantidad recibida distinta (D-18).
-6. **Reportes** reutilizando las métricas y PDF de campo (D-21), y después **Inicio** con datos reales (D-25).
-7. Retirar el código de cuyes propio sin uso y la migración `20261128_0010`, cuando se decida (D-28).
+2. **Cuyes, paso 3: conteos físicos** con sus diferencias, y decidir si abren incidencias (P-11).
+3. **Trazabilidad** con los datos de campo y las tres vistas (D-26, D-30).
+4. **Incidencias desde la diferencia** de recepción, cuando campo permita una cantidad recibida distinta (D-18).
+5. **Reportes** reutilizando las métricas y PDF de campo (D-21), y después **Inicio** con datos reales (D-25).
+6. Retirar el código de cuyes propio sin uso y la migración `20261128_0010`, cuando se decida (D-28).
 
 ## Lo que depende de tu compañero (campo)
 
-- Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` y el usuario de solo lectura en Supabase.
+- Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` (`01_...leche.sql` y después
+  `02_...cuyes_inventario.sql`) y el usuario de solo lectura en Supabase. Antes debe publicar sus tablas.
+- Opcional: un volcado solo del esquema de su base local (`pg_dump --schema-only`) para confirmar que coincide con GitHub.
 - Permitir que la recepción de leche registre una cantidad recibida distinta (D-18).
 - Publicar la base en Supabase. Hasta entonces todo se prueba contra una copia local de su esquema.
-- Confirmar que los centros se llaman `Kotosh` y `Canchán` (códigos `KOTOSH` y `CANCHAN`) en la base compartida.
+- Confirmar que los centros se llaman `Kotosh` y `Canchán` y qué **códigos** tienen en la base compartida (`KOTOSH` y
+  `CANCHAN` en nuestras pruebas; su comando de demostración usa `0001` y `0002`).
 
 ## Decisiones abiertas
 
@@ -87,7 +90,8 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 
 - El flujo local de cuyes (7 categorías, solicitud, disponibilidad, pago, autorización) no coincide con el de campo. Se
   deja congelado (D-33); los escenarios de cuyes de `functional-scenarios.md` lo describen y tienen una nota de vigencia.
-- Con `DATA_SOURCE=campo`, los botones que escriben en Logística (confirmar salida, registrar recepción) siguen
+- Con `DATA_SOURCE=campo`, Inventario de cuyes ya es de consulta (el servidor rechaza movimientos locales con 409). Los
+  botones que escriben en Logística (confirmar salida, registrar recepción) siguen
   visibles aunque ya no tendrían efecto. Se resuelve al adaptar las pantallas de cuyes y revisar Logística.
 - `README.md` y los documentos antiguos describen la arquitectura de una sola pieza; la nota de cada uno apunta a
   `decisions.md` como fuente vigente.

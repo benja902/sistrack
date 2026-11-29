@@ -224,7 +224,7 @@ def test_adapter_reads_real_deliveries_with_every_state(monkeypatch) -> None:
             assert campo_logistics.get_dispatch(session, first.id).dispatch_code == "ENT-DEMO-002"
             assert campo_logistics.get_dispatch(session, uuid.uuid4()) is None
 
-            with pytest.raises(Exception, match="read-only|solo lectura"):
+            with pytest.raises(Exception, match="ReadOnlySqlTransaction"):
                 session.execute(text("create table admin_read.no_debe_existir (a int)"))
     finally:
         campo_db.dispose_campo()

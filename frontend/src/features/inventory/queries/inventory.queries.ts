@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   createInventoryMovement,
+  fetchCuyBalances,
+  fetchCuyKardex,
+  fetchInventorySource,
   fetchInventoryExistence,
   fetchInventoryExistences,
   fetchInventoryMovement,
@@ -10,6 +13,9 @@ import {
 
 export const inventoryQueryKeys = {
   all: ['inventory'] as const,
+  source: ['inventory', 'source'] as const,
+  cuyBalances: (centerCode?: string) => ['inventory', 'cuy-balances', centerCode ?? 'all'] as const,
+  cuyKardex: (centerCode?: string) => ['inventory', 'cuy-kardex', centerCode ?? 'all'] as const,
   existences: (centerCode?: string) => [
     ...inventoryQueryKeys.all,
     'existences',
@@ -70,3 +76,25 @@ export function useCreateInventoryMovement() {
   })
 }
 
+
+export function useInventorySource() {
+  return useQuery({
+    queryKey: inventoryQueryKeys.source,
+    queryFn: fetchInventorySource,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function useCuyBalances(centerCode?: string) {
+  return useQuery({
+    queryKey: inventoryQueryKeys.cuyBalances(centerCode),
+    queryFn: () => fetchCuyBalances(centerCode),
+  })
+}
+
+export function useCuyKardex(centerCode?: string) {
+  return useQuery({
+    queryKey: inventoryQueryKeys.cuyKardex(centerCode),
+    queryFn: () => fetchCuyKardex(centerCode),
+  })
+}

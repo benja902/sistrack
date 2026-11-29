@@ -1,11 +1,16 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import require_roles
+from app.core.config import Settings, get_settings
 from app.db.session import get_session
+from app.integration.campo import cuyes_inventory as campo_cuyes
+from app.integration.campo.cuyes_inventory import CuyBalanceRead, CuyKardexRead
+from app.integration.campo.db import get_campo_session_if_enabled
 from app.modules.identity.models import User
 from app.modules.inventory.schemas import (
     InventoryBalanceDetailResponse,
@@ -24,6 +29,47 @@ from app.modules.inventory.service import (
 
 router = APIRouter(prefix="/inventory")
 require_admin_user = require_roles("ADMINISTRADOR")
+
+
+class InventorySourceRead(BaseModel):
+    data_source: Literal["local", "campo"]
+
+
+@router.get("/source", response_model=InventorySourceRead)
+def get_inventory_source(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    settings: Settings = Depends(get_settings),
+) -> InventorySourceRead:
+    """Tells the screens whether inventory comes from field (read-only) or from the local flow."""
+    return InventorySourceRead(data_source=settings.data_source)
+
+
+def _require_campo(campo_session: Session | None) -> Session:
+    if campo_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El inventario de campo solo está disponible con DATA_SOURCE=campo.",
+        )
+    return campo_session
+
+
+@router.get("/cuyes/saldos", response_model=list[CuyBalanceRead])
+def list_campo_balances(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    center_code: str | None = Query(default=None, max_length=50),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> list[CuyBalanceRead]:
+    return campo_cuyes.list_cuy_balances(_require_campo(campo_session), center_code)
+
+
+@router.get("/cuyes/kardex", response_model=list[CuyKardexRead])
+def list_campo_kardex(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    center_code: str | None = Query(default=None, max_length=50),
+    limit: int = Query(default=500, ge=1, le=2000),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> list[CuyKardexRead]:
+    return campo_cuyes.list_cuy_kardex(_require_campo(campo_session), center_code, limit)
 
 
 @router.get("/existences", response_model=list[InventoryBalanceRead])
@@ -83,7 +129,16 @@ def create_movement(
     payload: InventoryMovementCreate,
     current_user: Annotated[User, Depends(require_admin_user)],
     session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
 ) -> InventoryMovementRead:
+    if settings.data_source == "campo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Con datos de campo el inventario es de consulta: "
+                "los movimientos se registran en campo."
+            ),
+        )
     try:
         return create_inventory_movement(session, payload, current_user.id)  # type: ignore[return-value]
     except InventoryValidationError as error:
