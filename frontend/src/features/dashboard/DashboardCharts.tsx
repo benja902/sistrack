@@ -194,7 +194,7 @@ export function DashboardCharts({ inventory, milkProduction }: DashboardChartsPr
                 <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={32}>
                   <LabelList dataKey="value" position="top" formatter={(value) => `${value}L`} fill="#60758A" fontSize={11} />
                   {milkProduction.data.map((item) => (
-                    <Cell key={item.day} fill={item.current ? '#0055C6' : '#CBD5E1'} />
+                    <Cell key={item.day} fill={item.current ? '#1B6B4A' : '#CBD5E1'} />
                   ))}
                 </Bar>
               </BarChart>

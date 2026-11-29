@@ -74,7 +74,7 @@ const mockAllCenters: DashboardMockData = {
     totalLabel: 'Total',
     totalValue: '3,410',
     segments: [
-      { label: 'Adultos / reproductores', value: 42, color: '#0055C6' },
+      { label: 'Adultos / reproductores', value: 42, color: '#1B6B4A' },
       { label: 'Juvenil', value: 28, color: '#16A36A' },
       { label: 'Destete', value: 18, color: '#D97706' },
       { label: 'Lactantes', value: 12, color: '#466082' },
@@ -208,7 +208,7 @@ const mockKotosh: DashboardMockData = {
     totalLabel: 'Total',
     totalValue: '2,088',
     segments: [
-      { label: 'Adultos / reproductores', value: 42, color: '#0055C6' },
+      { label: 'Adultos / reproductores', value: 42, color: '#1B6B4A' },
       { label: 'Juvenil', value: 28, color: '#16A36A' },
       { label: 'Destete', value: 18, color: '#D97706' },
       { label: 'Lactantes', value: 12, color: '#466082' },

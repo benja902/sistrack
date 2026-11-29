@@ -1,9 +1,10 @@
 import { AiAssistantPanel } from '@/features/ai/components/AiAssistantPanel'
-import { AlertCircle, ArrowRight, GitBranch, LoaderCircle, Search, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, GitBranch, LoaderCircle, Search, Sparkles, UserRound } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import type { AdminLayoutContext } from '@/components/layout/AdminLayout'
+import { useAuth } from '@/features/auth/useAuth'
 
 import '@xyflow/react/dist/style.css'
 
@@ -27,6 +28,8 @@ function metadataRows(event: TraceabilityEvent) {
 }
 
 export function TraceabilityPage() {
+  const { user } = useAuth()
+  const canUseAi = user?.role.code === 'ADMINISTRADOR'
   const { selectedCenter } = useOutletContext<AdminLayoutContext>()
   const [params, setParams] = useSearchParams()
   const initialSearch = params.get('lote') ?? params.get('referencia') ?? ''
@@ -35,6 +38,7 @@ export function TraceabilityPage() {
   const [pickerOpen, setPickerOpen] = useState(!initialSearch)
   const [referenceFilter, setReferenceFilter] = useState(initialSearch.trim())
   const [selected, setSelected] = useState<TraceabilityEvent | null>(null)
+  const [sideView, setSideView] = useState<'detail' | 'assistant'>('detail')
   const centerCode = selectedCenter === 'Todos los centros' ? undefined : centerCodes[selectedCenter]
   const query = useTraceabilityEvents(centerCode, search || undefined)
   const references = useTraceabilityReferences(centerCode, referenceFilter, pickerOpen)
@@ -126,11 +130,17 @@ export function TraceabilityPage() {
             <Summary label="Áreas participantes" value={`${areas.length} disciplinas/áreas`} />
           </section>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
             <TraceabilityMap events={query.data} selectedId={selected?.id ?? null} onSelect={setSelected} />
-            <EventDetail event={selected} />
+            <aside className="min-w-0 overflow-hidden rounded-2xl border border-border-subtle bg-white shadow-sm xl:h-[590px]" aria-label="Panel del evento seleccionado">
+              <div className="flex gap-1 border-b border-border-subtle bg-white p-2">
+                <button aria-pressed={sideView === 'detail'} className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${sideView === 'detail' ? 'bg-blue-50 text-primary' : 'text-slate hover:bg-slate-50'}`} onClick={() => setSideView('detail')} type="button">Detalle del evento</button>
+                {canUseAi ? <button aria-pressed={sideView === 'assistant'} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${sideView === 'assistant' ? 'bg-blue-50 text-primary' : 'text-slate hover:bg-slate-50'}`} onClick={() => setSideView('assistant')} type="button"><Sparkles className="size-3.5" aria-hidden="true" />Asistente</button> : null}
+              </div>
+              <div className={`${sideView === 'detail' || !canUseAi ? '' : 'hidden'} xl:h-[536px] xl:overflow-y-auto`}><EventDetail event={selected} /></div>
+              {canUseAi && selected ? <div className={`${sideView === 'assistant' ? '' : 'hidden'} xl:h-[536px] xl:overflow-y-auto`}><AiAssistantPanel contextType="traceability" contextId={selected.id} contextLabel={`${search} · ${eventLabels[selected.event_type] ?? selected.event_type}`} revision={query.dataUpdatedAt} explain explainLabel="Explicar recorrido" embedded /></div> : null}
+            </aside>
           </div>
-          {selected ? <AiAssistantPanel contextType="traceability" contextId={selected.id} contextLabel={search} revision={query.dataUpdatedAt} explain /> : null}
           <p className="text-center text-xs text-slate">Arrastra el mapa, utiliza el zoom y selecciona cualquier evento para inspeccionar su evidencia.</p>
         </>
       )}
@@ -167,10 +177,10 @@ function Summary({ label, value, mono = false }: { label: string; value: string;
 }
 
 function EventDetail({ event }: { event: TraceabilityEvent | null }) {
-  if (!event) return <aside className="rounded-2xl border border-border-subtle bg-white p-5 shadow-sm" />
+  if (!event) return <div className="p-5" />
   const area = eventArea(event)
   return (
-    <aside className="rounded-2xl border border-border-subtle bg-white p-5 shadow-sm xl:h-[590px] xl:overflow-y-auto">
+    <div className="p-5">
       <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: areaStyles[area].color }}>{areaStyles[area].label}</p><h2 className="mt-1 text-lg font-bold">{eventLabels[event.event_type] ?? event.event_type}</h2></div><span className="size-3 shrink-0 rounded-full" style={{ background: areaStyles[area].color }} /></div>
       <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{event.description}</p>
       <dl className="mt-5 space-y-4 text-xs">
@@ -181,7 +191,7 @@ function EventDetail({ event }: { event: TraceabilityEvent | null }) {
         <Detail label="Centro y producto" value={`${event.center.name} · ${event.product?.name ?? 'Sin producto asociado'}`} />
       </dl>
       {metadataRows(event).length ? <div className="mt-5 border-t border-slate-100 pt-4"><h3 className="text-xs font-bold uppercase tracking-wider text-slate">Datos del evento</h3><div className="mt-3 grid gap-2">{metadataRows(event).map(([key, value]) => <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs" key={key}><span className="text-slate">{key.replaceAll('_', ' ')}</span><strong className="text-right text-ink">{String(value)}</strong></div>)}</div></div> : null}
-    </aside>
+    </div>
   )
 }
 

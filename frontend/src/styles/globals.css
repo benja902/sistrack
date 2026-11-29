@@ -8,7 +8,7 @@
     --foreground: 210 51% 16%;
     --card: 0 0% 100%;
     --card-foreground: 210 51% 16%;
-    --primary: 215 100% 30%;
+    --primary: 152 58% 27%;
     --primary-foreground: 0 0% 100%;
     --muted: 204 25% 95%;
     --muted-foreground: 208 18% 46%;
@@ -19,8 +19,8 @@
     --ui-ink: #17212b;
     --ui-muted: #566371;
     --ui-border: #e2e7ec;
-    --ui-brand: #2457a7;
-    --ui-brand-soft: #edf3fb;
+    --ui-brand: #1B6B4A;
+    --ui-brand-soft: #ebf6ef;
     --ui-radius-sm: 0.625rem;
     --ui-radius-md: 1rem;
     --ui-radius-lg: 1.5rem;

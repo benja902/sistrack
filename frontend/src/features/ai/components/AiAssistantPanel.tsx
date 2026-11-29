@@ -13,7 +13,9 @@ type Props = {
   contextLabel: string
   revision?: string | number
   explain?: boolean
+  explainLabel?: string
   dispatchId?: string
+  embedded?: boolean
 }
 
 type Exchange = { label: string; response: AiResponse }
@@ -26,7 +28,7 @@ export function AiAssistantPanel(props: Props) {
   return <Assistant key={`${user.id}:${props.contextType}:${props.contextId}`} {...props} userId={user.id} />
 }
 
-function Assistant({ contextType, contextId, contextLabel, explain, dispatchId, userId }: Props & { userId: string }) {
+function Assistant({ contextType, contextId, contextLabel, explain, explainLabel = 'Explicar trazabilidad', dispatchId, embedded = false, userId }: Props & { userId: string }) {
   const [question, setQuestion] = useState('')
   const [validation, setValidation] = useState('')
   const controller = useRef<AbortController | null>(null)
@@ -48,7 +50,7 @@ function Assistant({ contextType, contextId, contextLabel, explain, dispatchId, 
     controller.current?.abort()
     controller.current = new AbortController()
     const label = action.operation === 'query' ? action.question
-      : action.operation === 'explain' ? 'Explicar trazabilidad' : 'Analizar diferencias'
+      : action.operation === 'explain' ? explainLabel : 'Analizar diferencias'
     mutation.mutate({ action, signal: controller.current.signal }, {
       onSuccess: (response) => {
         queryClient.setQueryData<Exchange[]>(historyKey, (current = []) =>
@@ -69,11 +71,12 @@ function Assistant({ contextType, contextId, contextLabel, explain, dispatchId, 
   }
 
   return (
-    <section className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm" aria-label="Asistente de IA">
+    <section className={embedded ? 'p-5' : 'rounded-xl border border-border-subtle bg-white p-5 shadow-sm'} aria-label="Asistente de IA">
       <h2 className="text-sm font-bold">Asistente operativo</h2>
       <p className="mt-1 text-xs text-slate">Contexto actual: {contextLabel} · {aiContextLabels[contextType]}</p>
+      <p className="mt-2 text-xs leading-relaxed text-slate">Responde con los registros disponibles de este contexto. Cada consulta es independiente.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {explain ? <button className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60" type="button" disabled={mutation.isPending} onClick={() => run({ operation: 'explain' })}>Explicar trazabilidad</button> : null}
+        {explain ? <button className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60" type="button" disabled={mutation.isPending} onClick={() => run({ operation: 'explain' })}>{explainLabel}</button> : null}
         {dispatchId ? <button className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60" type="button" disabled={mutation.isPending} onClick={() => run({ operation: 'difference', dispatchId })}>Analizar diferencias</button> : null}
       </div>
       <form className="mt-3 space-y-3" onSubmit={submit}>

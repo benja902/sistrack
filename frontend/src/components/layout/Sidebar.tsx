@@ -1,4 +1,4 @@
-import { GitPullRequestClosed, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 import { administrationNavigation } from '@/components/layout/navigation'
@@ -20,19 +20,19 @@ export function Sidebar({ className, onClose, onNavigate }: SidebarProps) {
     >
       <div className="flex items-start justify-between border-b border-white/10 px-5 pb-4 pt-6">
         <div className="flex items-center gap-2.5">
-          <div className="grid size-8 place-items-center rounded-lg bg-white/10 text-[#8ed1c1]">
-            <GitPullRequestClosed className="size-4" aria-hidden="true" />
+          <div className="grid size-8 place-items-center rounded-lg bg-white p-0.5">
+            <img src="/brand/sitrap-icon.svg" alt="SITRAP" className="size-7" />
           </div>
           <div>
             <span className="block text-[15px] font-bold leading-tight tracking-tight">Kotosh · Canchán</span>
-            <span className="block pt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-blue-200/70">
+            <span className="block pt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-200/70">
               Trazabilidad de productos
             </span>
           </div>
         </div>
         {onClose ? (
           <button
-            className="-mr-1 -mt-1 grid size-8 place-items-center rounded-md text-blue-100/75 hover:bg-white/10 hover:text-white"
+            className="-mr-1 -mt-1 grid size-8 place-items-center rounded-md text-emerald-100/75 hover:bg-white/10 hover:text-white"
             type="button"
             onClick={onClose}
             aria-label="Cerrar navegación"
@@ -57,7 +57,7 @@ export function Sidebar({ className, onClose, onNavigate }: SidebarProps) {
                 'flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors',
                 isActive
                   ? 'bg-primary-container font-medium text-white shadow-sm'
-                  : 'font-normal text-blue-100/75 hover:bg-white/10 hover:text-white',
+                  : 'font-normal text-emerald-100/75 hover:bg-white/10 hover:text-white',
               )
             }
           >

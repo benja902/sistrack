@@ -1,4 +1,4 @@
-import { LockKeyhole, ShieldCheck } from 'lucide-react'
+import { LockKeyhole } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -40,12 +40,12 @@ export function LoginPage() {
       <section className="w-full max-w-sm overflow-hidden rounded-2xl border border-border-subtle bg-white shadow-lg">
         <div className="bg-primary-container px-7 py-7 text-white">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-white/10">
-              <ShieldCheck className="size-6" aria-hidden="true" />
+            <span className="grid size-10 place-items-center rounded-xl bg-white p-1">
+              <img src="/brand/sitrap-icon.svg" alt="" className="size-8" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-lg font-bold">Sitrack</p>
-              <p className="text-xs text-blue-100">Portal administrativo</p>
+              <p className="text-lg font-bold">SITRAP</p>
+              <p className="text-xs text-emerald-100">Portal administrativo</p>
             </div>
           </div>
         </div>

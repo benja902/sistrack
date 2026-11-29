@@ -3,14 +3,19 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context'
+
 import { nodeConnection } from './components/traceability-map.layout'
 import { TraceabilityPage } from './pages/TraceabilityPage'
 import type { TraceabilityEvent } from './types/traceability.types'
 
-vi.mock('@/features/ai/components/AiAssistantPanel', () => ({ AiAssistantPanel: () => null }))
+vi.mock('@/features/ai/components/AiAssistantPanel', () => ({
+  AiAssistantPanel: ({ contextId, explainLabel }: { contextId: string; explainLabel: string }) =>
+    <div aria-label="Asistente de IA">{explainLabel} · {contextId}<input aria-label="Borrador de consulta" /></div>,
+}))
 vi.mock('./components/TraceabilityMap', () => ({
-  TraceabilityMap: ({ events }: { events: TraceabilityEvent[] }) =>
-    <div aria-label="Mapa de trazabilidad">{events.map((event) => <span key={event.id}>{event.description}</span>)}</div>,
+  TraceabilityMap: ({ events, onSelect }: { events: TraceabilityEvent[]; onSelect: (event: TraceabilityEvent) => void }) =>
+    <div aria-label="Mapa de trazabilidad">{events.map((event) => <button key={event.id} onClick={() => onSelect(event)} type="button">{event.description}</button>)}</div>,
 }))
 
 const center = { id: 'center-1', code: 'KOTOSH', name: 'Kotosh' }
@@ -34,6 +39,14 @@ const events: TraceabilityEvent[] = [
   },
 ]
 
+function auth(role: 'ADMINISTRADOR' | 'OPERADOR'): AuthContextValue {
+  return {
+    status: 'authenticated',
+    user: { id: 'user-1', name: 'Usuario', email: 'user@example.test', role: { id: 'role-1', code: role, name: role } },
+    login: vi.fn(), logout: vi.fn(),
+  }
+}
+
 function response(body: unknown) {
   return { ok: true, status: 200, json: async () => body } as Response
 }
@@ -46,19 +59,45 @@ it('permite abrir una referencia real desde la misma página', async () => {
   vi.stubGlobal('fetch', fetchMock)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-  render(<QueryClientProvider client={queryClient}>
+  render(<AuthContext.Provider value={auth('ADMINISTRADOR')}><QueryClientProvider client={queryClient}>
     <MemoryRouter initialEntries={['/trazabilidad']}>
       <Routes><Route element={<Outlet context={{ selectedCenter: 'Todos los centros' }} />}>
         <Route path="trazabilidad" element={<TraceabilityPage />} />
       </Route></Routes>
     </MemoryRouter>
-  </QueryClientProvider>)
+  </QueryClientProvider></AuthContext.Provider>)
 
   const lot = await screen.findByRole('button', { name: /LEC-KOT-001/ })
   fireEvent.click(lot)
 
   expect(await screen.findByLabelText('Mapa de trazabilidad')).toHaveTextContent('Leche registrada.')
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('search=LEC-KOT-001'), expect.anything())
+  fireEvent.click(screen.getByRole('button', { name: 'Asistente' }))
+  expect(screen.getByLabelText('Asistente de IA')).toHaveTextContent('Explicar recorrido · event-2')
+  expect(screen.getByLabelText('Mapa de trazabilidad')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Leche registrada.' }))
+  expect(screen.getByLabelText('Asistente de IA')).toHaveTextContent('Explicar recorrido · event-1')
+  fireEvent.change(screen.getByLabelText('Borrador de consulta'), { target: { value: '¿Qué ocurrió?' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Detalle del evento' }))
+  expect(screen.getByText('Usuario registrador')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Asistente' }))
+  expect(screen.getByLabelText('Borrador de consulta')).toHaveValue('¿Qué ocurrió?')
+})
+
+it('no ofrece el asistente a un rol sin acceso a IA', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+    response(String(input).includes('/traceability/references') ? [reference] : events)))
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<AuthContext.Provider value={auth('OPERADOR')}><QueryClientProvider client={queryClient}>
+    <MemoryRouter initialEntries={['/trazabilidad?referencia=LEC-KOT-001']}>
+      <Routes><Route element={<Outlet context={{ selectedCenter: 'Todos los centros' }} />}>
+        <Route path="trazabilidad" element={<TraceabilityPage />} />
+      </Route></Routes>
+    </MemoryRouter>
+  </QueryClientProvider></AuthContext.Provider>)
+  expect(await screen.findByLabelText('Mapa de trazabilidad')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Asistente' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Detalle del evento' })).toBeInTheDocument()
 })
 
 it('dirige las conexiones a la izquierda en filas inversas y hacia abajo al cambiar de fila', () => {
