@@ -6,7 +6,7 @@ from app.modules.identity.models import OperationalActor, Role, User
 from app.modules.incidents.models import Incident
 from app.modules.inventory.models import InventoryBalance, InventoryMovement
 from app.modules.logistics.models import Dispatch, Reception
-from app.modules.production.models import MilkProduction, MilkProductionDetail
+from app.modules.production.models import GuineaPigProduction, MilkProduction, MilkProductionDetail
 from app.modules.requests.models import GuineaPigRequest, InventoryReservation
 from app.modules.traceability.models import TraceabilityEvent
 
@@ -14,6 +14,7 @@ __all__ = [
     "AiLog",
     "Center",
     "Dispatch",
+    "GuineaPigProduction",
     "InventoryBalance",
     "Incident",
     "InventoryMovement",

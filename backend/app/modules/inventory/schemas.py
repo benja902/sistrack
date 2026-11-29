@@ -21,7 +21,9 @@ InventoryCategory = Literal[
     "Juvenil H",
     "Juvenil M",
 ]
-InventoryMovementType = Literal["SALE", "MORTALITY"]
+InventoryMovementType = Literal["SALE", "MORTALITY", "PRODUCTION"]
+# The public API only registers outflows; entries come from Production (decision D-04).
+InventoryOutflowType = Literal["SALE", "MORTALITY"]
 
 
 class InventoryCenterRead(BaseModel):
@@ -44,7 +46,7 @@ class InventoryMovementCreate(BaseModel):
 
     center_id: UUID
     category: InventoryCategory
-    movement_type: InventoryMovementType
+    movement_type: InventoryOutflowType
     quantity: int = Field(lt=0)
     reference_type: str | None = Field(default=None, min_length=1, max_length=100)
     reference_id: UUID | None = None

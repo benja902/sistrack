@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -18,6 +18,11 @@ from .schemas import (
 CUYES_SKU = "CUYES"
 INVENTORY_EVENT_TYPE = "inventory_movement_registered"
 INVENTORY_REFERENCE_TYPE = "inventory_movement"
+MOVEMENT_LABELS = {
+    "SALE": "Salida por venta",
+    "MORTALITY": "Mortalidad",
+    "PRODUCTION": "Entrada por producción",
+}
 
 
 class InventoryValidationError(ValueError):
@@ -105,13 +110,25 @@ def get_inventory_movement(
     )
 
 
-def create_inventory_movement(
+def _apply_inventory_movement(
     session: Session,
-    payload: InventoryMovementCreate,
-    registered_by_user_id: uuid.UUID,
     *,
+    center_id: uuid.UUID,
+    category: str,
+    movement_type: str,
+    quantity: int,
+    reference_type: str | None,
+    reference_id: uuid.UUID | None,
+    description: str,
+    occurred_at: datetime,
+    registered_by_user_id: uuid.UUID,
     movement_id: uuid.UUID | None = None,
 ) -> InventoryMovement:
+    """Apply one movement and its traceability event without committing.
+
+    The caller owns the transaction so that a movement can be written together with
+    the record that originates it (for example a production).
+    """
     user = session.scalar(
         select(User).where(User.id == registered_by_user_id, User.is_active.is_(True))
     )
@@ -123,8 +140,8 @@ def create_inventory_movement(
         .options(selectinload(InventoryBalance.center))
         .join(InventoryBalance.center)
         .where(
-            InventoryBalance.center_id == payload.center_id,
-            InventoryBalance.category == payload.category,
+            InventoryBalance.center_id == center_id,
+            InventoryBalance.category == category,
             Center.is_active.is_(True),
         )
         .with_for_update()
@@ -141,7 +158,7 @@ def create_inventory_movement(
         raise InventoryValidationError("El producto Cuyes no existe o está inactivo.")
 
     physical_before = balance.physical_quantity
-    physical_after = physical_before + payload.quantity
+    physical_after = physical_before + quantity
     if physical_after < balance.reserved_quantity:
         raise InventoryValidationError(
             "La cantidad del movimiento excede la existencia física disponible."
@@ -153,28 +170,26 @@ def create_inventory_movement(
         balance_id=balance.id,
         center_id=balance.center_id,
         category=balance.category,
-        movement_type=payload.movement_type,
-        quantity=payload.quantity,
+        movement_type=movement_type,
+        quantity=quantity,
         physical_quantity_before=physical_before,
         physical_quantity_after=physical_after,
-        reference_type=payload.reference_type,
-        reference_id=payload.reference_id,
-        description=payload.description,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        description=description,
         registered_by_user_id=user.id,
-        occurred_at=payload.occurred_at,
+        occurred_at=occurred_at,
         center=balance.center,
         registered_by_user=user,
     )
     session.add(movement)
     session.flush()
 
-    movement_label = (
-        "Salida por venta" if payload.movement_type == "SALE" else "Mortalidad"
-    )
+    movement_label = MOVEMENT_LABELS[movement_type]
     event = TraceabilityEvent(
         id=uuid.uuid4(),
         event_type=INVENTORY_EVENT_TYPE,
-        occurred_at=payload.occurred_at.astimezone(UTC),
+        occurred_at=occurred_at.astimezone(UTC),
         recorded_by_user_id=user.id,
         center_id=balance.center_id,
         product_id=product.id,
@@ -182,21 +197,76 @@ def create_inventory_movement(
         reference_id=movement.id,
         description=(
             f"{movement_label} registrada para {balance.category}: "
-            f"{abs(payload.quantity)} ejemplares."
+            f"{abs(quantity)} ejemplares."
         ),
         event_metadata={
             "category": balance.category,
-            "movement_type": payload.movement_type,
-            "quantity": payload.quantity,
+            "movement_type": movement_type,
+            "quantity": quantity,
             "physical_quantity_before": physical_before,
             "physical_quantity_after": physical_after,
-            "source_reference_type": payload.reference_type,
-            "source_reference_id": (
-                str(payload.reference_id) if payload.reference_id is not None else None
-            ),
+            "source_reference_type": reference_type,
+            "source_reference_id": str(reference_id) if reference_id is not None else None,
         },
     )
     session.add(event)
+    return movement
+
+
+def create_inventory_movement(
+    session: Session,
+    payload: InventoryMovementCreate,
+    registered_by_user_id: uuid.UUID,
+    *,
+    movement_id: uuid.UUID | None = None,
+) -> InventoryMovement:
+    movement = _apply_inventory_movement(
+        session,
+        center_id=payload.center_id,
+        category=payload.category,
+        movement_type=payload.movement_type,
+        quantity=payload.quantity,
+        reference_type=payload.reference_type,
+        reference_id=payload.reference_id,
+        description=payload.description,
+        occurred_at=payload.occurred_at,
+        registered_by_user_id=registered_by_user_id,
+        movement_id=movement_id,
+    )
     session.commit()
     session.refresh(movement)
     return movement
+
+
+def register_production_entry(
+    session: Session,
+    *,
+    center_id: uuid.UUID,
+    category: str,
+    quantity: int,
+    reference_type: str,
+    reference_id: uuid.UUID,
+    description: str,
+    occurred_at: datetime,
+    registered_by_user_id: uuid.UUID,
+    movement_id: uuid.UUID | None = None,
+) -> InventoryMovement:
+    """Add produced guinea pigs to the physical stock (decision D-04).
+
+    It flushes but does not commit: the production that originates the entry commits both.
+    """
+    if quantity <= 0:
+        raise InventoryValidationError("La entrada por producción debe ser mayor que cero.")
+    return _apply_inventory_movement(
+        session,
+        center_id=center_id,
+        category=category,
+        movement_type="PRODUCTION",
+        quantity=quantity,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        description=description,
+        occurred_at=occurred_at,
+        registered_by_user_id=registered_by_user_id,
+        movement_id=movement_id,
+    )

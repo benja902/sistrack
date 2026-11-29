@@ -24,7 +24,8 @@ INVENTORY_CATEGORIES = (
     "Juvenil H",
     "Juvenil M",
 )
-INVENTORY_MOVEMENT_TYPES = ("SALE", "MORTALITY")
+INVENTORY_MOVEMENT_TYPES = ("SALE", "MORTALITY", "PRODUCTION")
+INVENTORY_ENTRY_TYPES = ("PRODUCTION",)
 
 
 class InventoryBalance(AuditedMixin, Base):
@@ -65,10 +66,14 @@ class InventoryMovement(CreatedAtMixin, Base):
     __tablename__ = "inventory_movements"
     __table_args__ = (
         CheckConstraint(
-            "movement_type IN ('SALE', 'MORTALITY')",
+            "movement_type IN ('SALE', 'MORTALITY', 'PRODUCTION')",
             name="ck_inventory_movements_valid_type",
         ),
-        CheckConstraint("quantity < 0", name="ck_inventory_movements_quantity_negative"),
+        CheckConstraint(
+            "(movement_type = 'PRODUCTION' AND quantity > 0) "
+            "OR (movement_type <> 'PRODUCTION' AND quantity < 0)",
+            name="ck_inventory_movements_quantity_sign",
+        ),
         CheckConstraint(
             "physical_quantity_before >= 0 AND physical_quantity_after >= 0",
             name="ck_inventory_movements_stock_nonnegative",

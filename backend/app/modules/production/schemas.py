@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -103,3 +104,49 @@ class MilkProductionRead(BaseModel):
 
 class MilkProductionDetailResponse(MilkProductionRead):
     details: list[MilkProductionDetailRead]
+
+
+GuineaPigCategory = Literal[
+    "Adultos / reproductores H",
+    "Adultos / reproductores M",
+    "Lactantes",
+    "Destete H",
+    "Destete M",
+    "Juvenil H",
+    "Juvenil M",
+]
+
+
+class GuineaPigProductionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    production_date: date
+    center_id: UUID
+    category: GuineaPigCategory
+    quantity: int = Field(gt=0, le=100000)
+    responsible_actor_id: UUID
+
+    @field_validator("production_date")
+    @classmethod
+    def reject_future_production_date(cls, value: date) -> date:
+        if value > datetime.now(BUSINESS_TIME_ZONE).date():
+            raise ValueError("La fecha de producción no puede ser futura.")
+        return value
+
+
+class GuineaPigProductionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    production_code: str
+    production_date: date
+    category: GuineaPigCategory
+    quantity: int
+    responsible: str
+    responsible_actor: ProductionActorRead | None
+    registered_by_user_id: UUID
+    registered_by: ProductionUserRead = Field(validation_alias="registered_by_user")
+    inventory_movement_id: UUID
+    created_at: datetime
+    center: ProductionCenterRead
+    product: ProductionProductRead
