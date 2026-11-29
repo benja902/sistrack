@@ -159,51 +159,46 @@ Administración **no escribirá en tablas**. Llamará a **tu API** (`/api/v1/cuy
 `.../vouchers`) con una cuenta ADMIN, para que **tus reglas, validaciones, auditoría y avisos al galponero se apliquen
 igual que hoy**.
 
-Lo que vimos que hay que resolver (por eso las preguntas de abajo):
-- La API usa **sesión de Django con cookie y CSRF** (`SessionAuth`), no tokens. Administración tendría que iniciar sesión
-  (`POST /api/v1/auth/login`) y enviar el encabezado CSRF en cada escritura.
-- Cada comando exige `event_id` (UUID, para no duplicar), `device_id` (un dispositivo **registrado** de esa cuenta),
-  `occurred_at` y, a veces, `expected_version`.
-- El inicio de sesión tiene límite de intentos (`LOGIN_USER_LIMIT`, 5 por 5 minutos).
-- Con CSRF sobre HTTPS, Django exige que el origen de la petición esté en `CSRF_TRUSTED_ORIGINS`.
+Cómo lo resolvemos nosotros (ya decidido leyendo tu código; **no necesitas hacer nada**, salvo avisar si algo no es así):
 
-## 5. Preguntas que necesitamos que respondas
+- **Sesión y CSRF.** El **servidor** de administración (no el navegador del administrador) inicia sesión una vez en
+  `POST /api/v1/auth/login`, conserva la cookie de sesión y envía el encabezado CSRF en cada escritura, igual que haría un
+  navegador. La sesión dura `SESSION_COOKIE_AGE` (12 horas); la renovamos al vencer.
+- **Límite de inicio de sesión.** `consume_login_budget` cuenta cada intento (5 por usuario cada 5 minutos). Iniciamos una
+  sola vez por sesión, así que no hace falta exentar la cuenta.
+- **Dispositivo.** Administración registra **un** dispositivo propio con `POST /api/v1/devices` (`{"id": <UUID nuestro>,
+  "name": "Administración Sitrack"}`) y envía ese `device_id`, un `event_id` nuevo por acción y `occurred_at` en cada comando.
+  `owned_device` exige que el dispositivo sea de esa cuenta y esté activo; no hace falta que lo crees tú.
+- **Cuenta.** Una cuenta ADMIN dedicada (por ejemplo `admin_sitrack`), con rol ADMIN global (`require_admin` exige
+  asignación global). Se crea con tu API de cuentas (`/api/v1/users`) o con `bootstrap_admin`.
+- **Qué comandos usaremos.** Solo los de `ADMIN_ACTIONS` de `sales_services.py`: `SALE_CREATE`, `SALE_PROPOSAL_REVIEW`,
+  `SALE_PAY`, `SALE_DRIVER`, `SALE_COLLECT`, `SALE_CANCEL`, `SALE_WEIGH`, `SALE_FINANCE` y `SALE_RESOLVE_STOCK`, más `pin` y
+  `vouchers`. Los de GALPONERO y TRANSPORTE (`CONFIRM`, `REJECT`, `SELECT`, `PICKUP`, `ARRIVE`...) **no** los hará
+  administración.
+- **CSRF y orígenes.** Las peticiones salen de servidor a servidor con el origen de tu propio sitio, así que no hace falta
+  añadir nuestro dominio a `CSRF_TRUSTED_ORIGINS`.
 
-Contesta cada una, aunque sea con una línea.
+## 5. Lo único que necesitamos que nos digas
 
-**Sobre los datos**
-1. En la base real, ¿qué **códigos** tienen los dos centros? Tu comando de demostración usa `0001` y `0002`; nosotros
-   probamos con `KOTOSH` y `CANCHAN`. Nuestro filtro por centro compara ese código. Por favor, pásanos el resultado de
-   `select code, name, kind from catalog_location;`.
-2. ¿El esquema de tu base local coincide con el de GitHub (`main`)? Si tienes migraciones sin subir, avísanos. Si puedes,
-   envíanos `pg_dump --schema-only --no-owner -d <tu_base> -f esquema_campo.sql` (solo estructura, sin datos).
-3. ¿Hay algún dato personal real en la base que vayas a subir? (clientes, teléfonos). Si lo hay, usa el camino A del paso 4.
+Todo lo que se puede saber leyendo tu repositorio ya lo leímos. Solo faltan datos de **tu entorno real**, que no están en
+el código. Contesta cada punto, aunque sea con una línea.
 
-**Sobre el despliegue**
-4. ¿Dónde correrá tu backend Django (Azure, Railway, Render, un VPS) y cuál será su URL pública con HTTPS?
-5. ¿Dónde se guardará el directorio privado de comprobantes (`CUY_SALES_PRIVATE_ROOT`) y tiene respaldo?
-6. ¿Quién ejecutará `expire_cuy_sales` y el *worker* de notificaciones, y cada cuánto?
+1. **Códigos de los centros en tu base.** Resultado de `select code, name, kind from catalog_location;`. Tu comando de
+   demostración usa `0001` y `0002`; nosotros probamos con `KOTOSH` y `CANCHAN` y nuestro filtro compara el código.
+2. **¿Subiste a GitHub todo lo que tienes?** Confirma que la rama `main` contiene todas tus migraciones y cambios. Si tienes
+   algo sin subir, súbelo o avísanos. Opcional: `pg_dump --schema-only --no-owner -d <tu_base> -f esquema_campo.sql` para
+   comparar estructuras.
+3. **¿Tu base local tiene datos personales reales** (clientes, teléfonos)? Si sí, usa el camino A del paso 4.
+4. **Dónde correrá tu backend** (Azure, Railway, Render, un VPS) y su **URL pública con HTTPS**.
+5. **Dónde guardarás el directorio privado de comprobantes** (`CUY_SALES_PRIVATE_ROOT`) y si tiene respaldo.
+6. **Quién ejecutará `expire_cuy_sales` y el worker de notificaciones**, y cada cuánto.
 
-**Sobre las acciones de ADMIN (lo más importante)**
-7. ¿Prefieres que administración use **una cuenta de servicio ADMIN dedicada** (por ejemplo `admin_sitrack`) o la cuenta
-   personal del administrador? Recomendamos la dedicada, con contraseña larga, y que cada acción quede registrada con el
-   motivo.
-8. ¿Puedes **registrar un dispositivo** (`apps.sync.models.Device`) para esa cuenta y darnos su `device_id`? ¿Hay una ruta
-   pública para hacerlo (`/api/v1/devices`) o debe crearse por consola?
-9. ¿Se puede **exentar de la limitación de intentos** a esa cuenta, o prefieres que mantengamos la sesión abierta y la
-   renovemos? (La sesión dura `SESSION_COOKIE_AGE`, 12 horas por defecto.)
-10. ¿Qué valor tendrá `CSRF_TRUSTED_ORIGINS`? Necesitaremos añadir el dominio del backend de administración.
-11. ¿La cuenta ADMIN puede ejecutar **todos** los comandos `SALE_*` que lista tu documento, o hay alguno que el rol
-    ADMIN no pueda hacer desde la API? ¿Hay alguna acción de ADMIN que **solo** exista en tu interfaz web?
-12. ¿Te parece bien que administración envíe `workspace=ADMIN` en cada petición, como describe tu documento?
-
-**Sobre un cambio pendiente (ya conocido)**
-13. En la recepción de **leche**, ¿puedes permitir registrar una **cantidad recibida distinta** de la despachada?
-    Administración abrirá una incidencia a partir de esa diferencia (decisión D-07/D-18).
+**Un cambio que se le pide a campo** (no es una pregunta): permitir en la recepción de **leche** una cantidad recibida distinta
+de la despachada. Administración abrirá una incidencia a partir de esa diferencia (decisiones D-07 y D-18).
 
 ## 6. Qué nos devuelves
 
-1. Las respuestas a las preguntas 1 a 13.
+1. Las respuestas a los 6 puntos de la sección 5.
 2. El resultado de las consultas del paso 7.
 3. La **URL de conexión de solo lectura** (host, puerto y base; la clave por canal privado).
 4. La URL pública de tu API.
@@ -221,4 +216,4 @@ punta.
 - [ ] Ejecutados `01`, `02` y `03` en ese orden
 - [ ] `sitrack_admin_ro` con contraseña y permisos de solo lectura
 - [ ] La consulta a `public.accounts_user` como `sitrack_admin_ro` **falla**
-- [ ] Respuestas a las 13 preguntas enviadas
+- [ ] Respuestas a los 6 puntos de la sección 5 enviadas

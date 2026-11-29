@@ -73,7 +73,7 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 
 ## Lo que depende de tu compañero (campo)
 
-- Seguir `guia-campo-despliegue-supabase.md` (publicar la base, ejecutar los SQL y responder sus 13 preguntas).
+- Seguir `guia-campo-despliegue-supabase.md` (publicar la base, ejecutar los SQL y responder sus 6 puntos de entorno).
 
 - Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` (`01_...leche.sql` y después
   `02_...cuyes_inventario.sql` y `03_...cuyes_ventas.sql`) y el usuario de solo lectura en Supabase. Antes debe publicar sus tablas.
