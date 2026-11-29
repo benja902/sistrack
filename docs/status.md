@@ -73,6 +73,8 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 
 ## Lo que depende de tu compañero (campo)
 
+- Seguir `guia-campo-despliegue-supabase.md` (publicar la base, ejecutar los SQL y responder sus 13 preguntas).
+
 - Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` (`01_...leche.sql` y después
   `02_...cuyes_inventario.sql` y `03_...cuyes_ventas.sql`) y el usuario de solo lectura en Supabase. Antes debe publicar sus tablas.
 - Opcional: un volcado solo del esquema de su base local (`pg_dump --schema-only`) para confirmar que coincide con GitHub.
@@ -87,6 +89,10 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 - **P-11:** si las diferencias del conteo físico mensual de cuyes abren incidencias.
 
 ## Incoherencias abiertas
+
+- **Solicitudes de cuyes quedó de solo consulta, pero el ADMIN opera en campo** (crear la orden, pago, PIN, conductor,
+  cancelar). Se corrige con una etapa de acciones de ADMIN por la API de campo (P-12), que depende de las respuestas de
+  campo en `guia-campo-despliegue-supabase.md`. Hasta entonces la pantalla de ventas es solo lectura.
 
 - El flujo local de cuyes (7 categorías, solicitud, disponibilidad, pago, autorización) no coincide con el de campo. Se
   deja congelado (D-33); los escenarios de cuyes de `functional-scenarios.md` lo describen y tienen una nota de vigencia.
