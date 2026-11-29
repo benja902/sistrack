@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     database_pool_mode: Literal["standard", "transaction"] = Field(
         default="standard", validation_alias="DATABASE_POOL_MODE"
     )
+    data_source: Literal["local", "campo"] = Field(default="local", validation_alias="DATA_SOURCE")
+    campo_database_url: str | None = Field(default=None, validation_alias="CAMPO_DATABASE_URL")
     cors_origins: str = Field(default="http://localhost:5173", validation_alias="CORS_ORIGINS")
     jwt_secret: str | None = Field(default=None, validation_alias="JWT_SECRET")
     jwt_algorithm: Literal["HS256"] = Field(default="HS256", validation_alias="JWT_ALGORITHM")
