@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.modules.catalog.models import Center
 from app.modules.identity.models import OperationalActor, User
@@ -26,15 +26,15 @@ class LogisticsValidationError(ValueError):
 
 def _dispatch_options():
     return (
-        selectinload(Dispatch.center),
-        selectinload(Dispatch.product),
-        selectinload(Dispatch.driver_actor),
-        selectinload(Dispatch.created_by_user),
-        selectinload(Dispatch.dispatched_by_user),
-        selectinload(Dispatch.milk_production),
-        selectinload(Dispatch.guinea_pig_request),
-        selectinload(Dispatch.reception).selectinload(Reception.received_by_user),
-        selectinload(Dispatch.reception).selectinload(Reception.incident),
+        joinedload(Dispatch.center),
+        joinedload(Dispatch.product),
+        joinedload(Dispatch.driver_actor),
+        joinedload(Dispatch.created_by_user),
+        joinedload(Dispatch.dispatched_by_user),
+        joinedload(Dispatch.milk_production),
+        joinedload(Dispatch.guinea_pig_request),
+        joinedload(Dispatch.reception).joinedload(Reception.received_by_user),
+        joinedload(Dispatch.reception).joinedload(Reception.incident),
     )
 
 

@@ -1,11 +1,11 @@
 import uuid
 
-from sqlalchemy import String, cast, func, or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import String, cast, func, literal, or_, select, union_all
+from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.modules.catalog.models import Center
+from app.modules.catalog.models import Center, Product
 from app.modules.incidents.models import Incident
-from app.modules.inventory.models import InventoryMovement
+from app.modules.inventory.models import InventoryBalance, InventoryMovement
 from app.modules.logistics.models import Dispatch, Reception
 from app.modules.production.models import MilkProduction
 from app.modules.requests.models import GuineaPigRequest
@@ -13,49 +13,130 @@ from app.modules.requests.models import GuineaPigRequest
 from .models import TraceabilityEvent
 
 
+def list_traceability_references(
+    session: Session,
+    center_code: str | None = None,
+    search: str | None = None,
+    limit: int = 20,
+) -> list[dict]:
+    """Find real references in one bounded query for the traceability picker."""
+    sources = (
+        (
+            "production",
+            MilkProduction.lot_code,
+            MilkProduction.created_at,
+            select(MilkProduction).join(Center, MilkProduction.center_id == Center.id)
+            .join(Product, MilkProduction.product_id == Product.id),
+        ),
+        (
+            "request",
+            GuineaPigRequest.request_code,
+            GuineaPigRequest.created_at,
+            select(GuineaPigRequest)
+            .join(InventoryBalance, GuineaPigRequest.inventory_balance_id == InventoryBalance.id)
+            .join(Center, InventoryBalance.center_id == Center.id)
+            .join(Product, GuineaPigRequest.product_id == Product.id),
+        ),
+        (
+            "dispatch",
+            Dispatch.dispatch_code,
+            Dispatch.created_at,
+            select(Dispatch).join(Center, Dispatch.center_id == Center.id)
+            .join(Product, Dispatch.product_id == Product.id),
+        ),
+        (
+            "incident",
+            Incident.incident_code,
+            Incident.created_at,
+            select(Incident).join(Reception, Incident.reception_id == Reception.id)
+            .join(Dispatch, Reception.dispatch_id == Dispatch.id)
+            .join(Center, Dispatch.center_id == Center.id)
+            .join(Product, Dispatch.product_id == Product.id),
+        ),
+    )
+    pattern = f"%{search.strip().upper()}%" if search and search.strip() else None
+    branches = []
+    for kind, code, created_at, base in sources:
+        statement = base.with_only_columns(
+            literal(kind).label("kind"),
+            code.label("code"),
+            Product.name.label("product_name"),
+            Center.name.label("center_name"),
+            created_at.label("created_at"),
+        )
+        if center_code:
+            statement = statement.where(func.upper(Center.code) == center_code.upper())
+        if pattern:
+            statement = statement.where(
+                or_(func.upper(code).like(pattern), func.upper(Product.name).like(pattern))
+            )
+        branches.append(statement)
+    references = union_all(*branches).subquery()
+    statement = select(references).order_by(references.c.created_at.desc()).limit(limit)
+    return [dict(row) for row in session.execute(statement).mappings()]
+
+
 def _related_reference_ids(session: Session, search: str) -> set[uuid.UUID]:
     references: set[uuid.UUID] = set()
-    production = session.scalar(
-        select(MilkProduction).where(func.upper(MilkProduction.lot_code) == search.upper())
-    )
-    request = session.scalar(
-        select(GuineaPigRequest).where(func.upper(GuineaPigRequest.request_code) == search.upper())
-    )
-    dispatch = session.scalar(
-        select(Dispatch).where(func.upper(Dispatch.dispatch_code) == search.upper())
-    )
-    incident = session.scalar(
-        select(Incident).where(func.upper(Incident.incident_code) == search.upper())
+    normalized_search = search.upper()
+    production_id, request_id, dispatch_id, incident_id = session.execute(
+        select(
+            select(MilkProduction.id)
+            .where(func.upper(MilkProduction.lot_code) == normalized_search)
+            .scalar_subquery(),
+            select(GuineaPigRequest.id)
+            .where(func.upper(GuineaPigRequest.request_code) == normalized_search)
+            .scalar_subquery(),
+            select(Dispatch.id)
+            .where(func.upper(Dispatch.dispatch_code) == normalized_search)
+            .scalar_subquery(),
+            select(Incident.id)
+            .where(func.upper(Incident.incident_code) == normalized_search)
+            .scalar_subquery(),
+        )
+    ).one()
+    dispatch_options = (joinedload(Dispatch.reception).joinedload(Reception.incident),)
+    dispatch = (
+        session.get(Dispatch, dispatch_id, options=dispatch_options)
+        if dispatch_id is not None
+        else None
     )
 
-    if production is not None:
-        references.add(production.id)
+    if production_id is not None:
+        references.add(production_id)
         dispatch = session.scalar(
-            select(Dispatch).where(Dispatch.milk_production_id == production.id)
+            select(Dispatch)
+            .options(*dispatch_options)
+            .where(Dispatch.milk_production_id == production_id)
         )
-    if request is not None:
-        references.add(request.id)
+    if request_id is not None:
+        references.add(request_id)
         dispatch = session.scalar(
-            select(Dispatch).where(Dispatch.guinea_pig_request_id == request.id)
+            select(Dispatch)
+            .options(*dispatch_options)
+            .where(Dispatch.guinea_pig_request_id == request_id)
         )
-    if incident is not None:
-        references.add(incident.id)
-        reception = session.get(Reception, incident.reception_id)
+    if incident_id is not None:
+        references.add(incident_id)
+        reception = session.scalar(
+            select(Reception)
+            .options(joinedload(Reception.dispatch).joinedload(Dispatch.reception).joinedload(Reception.incident))
+            .join(Incident)
+            .where(Incident.id == incident_id)
+        )
         if reception is not None:
             references.add(reception.id)
-            dispatch = session.get(Dispatch, reception.dispatch_id)
+            dispatch = reception.dispatch
     if dispatch is not None:
         references.add(dispatch.id)
         if dispatch.milk_production_id is not None:
             references.add(dispatch.milk_production_id)
         if dispatch.guinea_pig_request_id is not None:
             references.add(dispatch.guinea_pig_request_id)
-        reception = session.scalar(select(Reception).where(Reception.dispatch_id == dispatch.id))
+        reception = dispatch.reception
         if reception is not None:
             references.add(reception.id)
-            linked_incident = session.scalar(
-                select(Incident).where(Incident.reception_id == reception.id)
-            )
+            linked_incident = reception.incident
             if linked_incident is not None:
                 references.add(linked_incident.id)
         references.update(
@@ -80,10 +161,10 @@ def list_traceability_events(
     statement = (
         select(TraceabilityEvent)
         .options(
-            selectinload(TraceabilityEvent.recorded_by_user),
-            selectinload(TraceabilityEvent.operational_actor),
-            selectinload(TraceabilityEvent.center),
-            selectinload(TraceabilityEvent.product),
+            joinedload(TraceabilityEvent.recorded_by_user),
+            joinedload(TraceabilityEvent.operational_actor),
+            joinedload(TraceabilityEvent.center),
+            joinedload(TraceabilityEvent.product),
         )
         .order_by(TraceabilityEvent.occurred_at.desc(), TraceabilityEvent.recorded_at.desc())
         .limit(limit)

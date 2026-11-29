@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.modules.catalog.models import Center, Product
 from app.modules.identity.models import User
@@ -31,7 +31,7 @@ def list_inventory_balances(
     statement = (
         select(InventoryBalance)
         .join(InventoryBalance.center)
-        .options(selectinload(InventoryBalance.center))
+        .options(joinedload(InventoryBalance.center))
         .order_by(Center.name, InventoryBalance.category)
     )
     if center_code:
@@ -81,8 +81,8 @@ def list_inventory_movements(
         select(InventoryMovement)
         .join(InventoryMovement.center)
         .options(
-            selectinload(InventoryMovement.center),
-            selectinload(InventoryMovement.registered_by_user),
+            joinedload(InventoryMovement.center),
+            joinedload(InventoryMovement.registered_by_user),
         )
         .order_by(InventoryMovement.occurred_at.desc(), InventoryMovement.created_at.desc())
     )

@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.modules.catalog.models import Center
 from app.modules.identity.models import User
@@ -20,19 +20,19 @@ class IncidentValidationError(ValueError):
 
 def _incident_options():
     return (
-        selectinload(Incident.reception)
-        .selectinload(Reception.dispatch)
-        .selectinload(Dispatch.center),
-        selectinload(Incident.reception)
-        .selectinload(Reception.dispatch)
-        .selectinload(Dispatch.product),
-        selectinload(Incident.reception)
-        .selectinload(Reception.dispatch)
-        .selectinload(Dispatch.milk_production),
-        selectinload(Incident.reception)
-        .selectinload(Reception.dispatch)
-        .selectinload(Dispatch.guinea_pig_request),
-        selectinload(Incident.closed_by_user),
+        joinedload(Incident.reception)
+        .joinedload(Reception.dispatch)
+        .joinedload(Dispatch.center),
+        joinedload(Incident.reception)
+        .joinedload(Reception.dispatch)
+        .joinedload(Dispatch.product),
+        joinedload(Incident.reception)
+        .joinedload(Reception.dispatch)
+        .joinedload(Dispatch.milk_production),
+        joinedload(Incident.reception)
+        .joinedload(Reception.dispatch)
+        .joinedload(Dispatch.guinea_pig_request),
+        joinedload(Incident.closed_by_user),
     )
 
 

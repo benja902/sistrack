@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.modules.catalog.models import Center, Product
 from app.modules.identity.models import User
@@ -22,10 +22,10 @@ class RequestValidationError(ValueError):
 
 def _request_load_options():
     return (
-        selectinload(GuineaPigRequest.inventory_balance).selectinload(InventoryBalance.center),
-        selectinload(GuineaPigRequest.created_by_user),
-        selectinload(GuineaPigRequest.authorized_by_user),
-        selectinload(GuineaPigRequest.reservation),
+        joinedload(GuineaPigRequest.inventory_balance).joinedload(InventoryBalance.center),
+        joinedload(GuineaPigRequest.created_by_user),
+        joinedload(GuineaPigRequest.authorized_by_user),
+        joinedload(GuineaPigRequest.reservation),
     )
 
 

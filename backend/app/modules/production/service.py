@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select, text
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.modules.catalog.models import Center, Product
 from app.modules.identity.models import OperationalActor, User
@@ -27,10 +27,10 @@ def list_milk_productions(session: Session, center_code: str | None = None) -> l
         select(MilkProduction)
         .join(MilkProduction.center)
         .options(
-            selectinload(MilkProduction.center),
-            selectinload(MilkProduction.product),
-            selectinload(MilkProduction.responsible_actor),
-            selectinload(MilkProduction.registered_by_user),
+            joinedload(MilkProduction.center),
+            joinedload(MilkProduction.product),
+            joinedload(MilkProduction.responsible_actor),
+            joinedload(MilkProduction.registered_by_user),
         )
         .order_by(MilkProduction.production_date.desc(), MilkProduction.created_at.desc())
     )

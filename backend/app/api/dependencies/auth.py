@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import Settings, get_settings
 from app.core.security import SecurityConfigurationError, decode_access_token
@@ -43,7 +43,7 @@ def get_current_user(
 
     user = session.scalar(
         select(User)
-        .options(selectinload(User.role))
+        .options(joinedload(User.role))
         .where(User.id == user_id, User.is_active.is_(True))
     )
     if user is None:

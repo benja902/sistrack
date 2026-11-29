@@ -55,3 +55,11 @@ class TraceabilityEventRead(BaseModel):
     operational_actor: TraceabilityActorRead | None
     center: TraceabilityCenterRead
     product: TraceabilityProductRead | None
+
+
+class TraceabilityReferenceRead(BaseModel):
+    kind: str
+    code: str
+    product_name: str
+    center_name: str
+    created_at: datetime
