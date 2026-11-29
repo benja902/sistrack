@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 
@@ -10,7 +10,11 @@ import { InventorySummaryCard } from '../components/InventorySummaryCard'
 import { InventoryTabs } from '../components/InventoryTabs'
 import { MovementTypeBadge } from '../components/MovementTypeBadge'
 import { toInventoryMovement } from '../data/inventory.mapper'
-import { formatInventoryDateTime, sumMovementQuantity } from '../data/inventory.selectors'
+import {
+  formatInventoryDateTime,
+  formatSignedQuantity,
+  sumMovementQuantity,
+} from '../data/inventory.selectors'
 import { useInventoryMovements } from '../queries/inventory.queries'
 import {
   inventoryCategories,
@@ -50,7 +54,14 @@ export function InventoryMovementPage() {
         <InventoryRequestState state="error" onRetry={() => movementsQuery.refetch()} />
       ) : (
         <>
-      <section className="grid gap-4 md:grid-cols-2" aria-label="Resumen de movimientos mostrados">
+      <section className="grid gap-4 md:grid-cols-3" aria-label="Resumen de movimientos mostrados">
+        <InventorySummaryCard
+          eyebrow="Entradas"
+          title="Entradas por producción en el historial mostrado"
+          value={sumMovementQuantity(visibleMovements, 'Entrada por producción')}
+          icon={ArrowDownLeft}
+          tone="success"
+        />
         <InventorySummaryCard
           eyebrow="Salidas físicas"
           title="Salidas por venta en el historial mostrado"
@@ -79,6 +90,7 @@ export function InventoryMovementPage() {
                 <option>Todos los tipos</option>
                 <option>Salida por venta</option>
                 <option>Mortalidad</option>
+                <option>Entrada por producción</option>
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate">
@@ -120,7 +132,7 @@ export function InventoryMovementPage() {
                     <td className="px-4 py-3.5">{movement.center}</td>
                     <td className="px-4 py-3.5 font-medium text-slate-700">{movement.category}</td>
                     <td className="px-4 py-3.5"><MovementTypeBadge type={movement.type} /></td>
-                    <td className="px-4 py-3.5 text-right font-bold">{movement.quantity}</td>
+                    <td className="px-4 py-3.5 text-right font-bold">{formatSignedQuantity(movement.quantity)}</td>
                     <td className="px-4 py-3.5 font-mono font-semibold">{movement.reference}</td>
                     <td className="px-4 py-3.5">
                       <span className="block font-medium">{movement.registeredBy}</span>

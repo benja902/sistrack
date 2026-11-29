@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { fetchMilkProduction, fetchMilkProductions } from '../api/production.api'
+import {
+  fetchGuineaPigProductions,
+  fetchMilkProduction,
+  fetchMilkProductions,
+} from '../api/production.api'
 
 export const productionQueryKeys = {
   all: ['milk-productions'] as const,
@@ -20,5 +24,17 @@ export function useMilkProduction(productionId: string) {
     queryKey: productionQueryKeys.detail(productionId),
     queryFn: () => fetchMilkProduction(productionId),
     enabled: Boolean(productionId),
+  })
+}
+
+export const guineaPigProductionQueryKeys = {
+  all: ['guinea-pig-productions'] as const,
+  list: (centerCode?: string) => [...guineaPigProductionQueryKeys.all, 'list', centerCode ?? 'all'] as const,
+}
+
+export function useGuineaPigProductions(centerCode?: string) {
+  return useQuery({
+    queryKey: guineaPigProductionQueryKeys.list(centerCode),
+    queryFn: () => fetchGuineaPigProductions(centerCode),
   })
 }

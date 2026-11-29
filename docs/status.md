@@ -22,8 +22,8 @@ ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
 
 | Módulo | Backend | Frontend | Estado |
 | --- | --- | --- | --- |
-| Producción | Solo leche | Lista y detalle | Falta cuyes (D-05) |
-| Inventario | Existencias y movimientos (`SALE`, `MORTALITY`) | Existencias y movimientos | Falta entrada `PRODUCCION` |
+| Producción | Leche y cuyes (cuyes: GET/POST, entrada automática a inventario) | Lista con selector Leche/Cuyes y detalle de leche | Completo en administración (D-05); cuyes sin detalle propio |
+| Inventario | Existencias y movimientos (`SALE`, `MORTALITY`, `PRODUCTION`) | Existencias y movimientos, con entradas | Completo (D-04) |
 | Solicitudes | Completo | Lista, nueva y detalle | Completo |
 | Logística | Despachos y recepciones | Despachos y recepciones | Cambia con la integración (D-09, D-10) |
 | Incidencias | Lista, detalle y cierre | Lista y detalle | Pasa a abrirse desde la recepción de campo (D-07) |
@@ -42,7 +42,6 @@ ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
 
 ## Incoherencias abiertas
 
-- Inventario no admite entradas (restricción de base de datos): requiere migración.
 - Lote 1 a 1 con despacho en el código actual; la decisión es 1 a N (D-09).
 - `architecture.md` lista carpetas de backend y frontend que no coinciden con las reales.
 - `project-context.md` describe la IA como futura, pero ya está implementada.
@@ -56,7 +55,7 @@ ediciones sobre lo ya staged y 4 assets de marca en `frontend/public/brand/`).
    401 global con aviso, login sin la llamada a `/auth/me` y esqueleto de carga. Detalle original de la tarea:
    renovación silenciosa, manejo global del 401, eliminar la llamada redundante a `/auth/me` en el login
    y reemplazar "Verificando sesión..." por un esqueleto con la marca.
-4. Inventario: movimiento `PRODUCCION`; Producción de cuyes con entrada automática.
+4. **Hecho el 2026-11-28 (commit `49fc7cd` y el siguiente de frontend):** movimiento `PRODUCTION` en Inventario y Producción de cuyes con entrada automática. **La migración `20261128_0010` aún no se aplicó a ninguna base de datos** y no se ejecutó la prueba contra PostgreSQL real (`RUN_DATABASE_TESTS=1`).
 5. Integración con campo: vistas de solo lectura, lectura de producción, despachos y recepciones, incidencias
    desde la diferencia, trazabilidad desde su línea de tiempo.
 6. **Hecho el 2026-11-28:** menú reorganizado (grupo Operación) y Configuración oculta (D-19, D-20).

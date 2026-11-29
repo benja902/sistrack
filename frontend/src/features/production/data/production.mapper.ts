@@ -1,6 +1,8 @@
 import type { Center } from '@/components/layout/TopBar'
 
 import type {
+  GuineaPigProductionApi,
+  GuineaPigProductionData,
   MilkProductionApi,
   MilkProductionDetailApi,
   ProductionChartPoint,
@@ -117,5 +119,40 @@ export function toProductionDetail(production: MilkProductionDetailApi): Product
       quantity: Number(detail.liters),
       status: 'Registrado',
     })),
+  }
+}
+
+export function toGuineaPigProductionData(
+  productions: GuineaPigProductionApi[],
+  today = new Date(),
+): GuineaPigProductionData {
+  const todayKey = dateParts(today)
+  const weekStart = new Date(today)
+  weekStart.setDate(today.getDate() - 6)
+  const weekStartKey = dateParts(weekStart)
+
+  const records = productions.map((production) => ({
+    id: production.id,
+    code: production.production_code,
+    date: formatDate(production.production_date),
+    center: production.center.name,
+    category: production.category,
+    quantity: production.quantity,
+    responsible: production.responsible_actor?.full_name ?? production.responsible,
+    registeredBy: production.registered_by.full_name,
+    inventoryMovementId: production.inventory_movement_id,
+  }))
+
+  return {
+    records,
+    summary: {
+      todayQuantity: productions
+        .filter((production) => production.production_date === todayKey)
+        .reduce((total, production) => total + production.quantity, 0),
+      weeklyQuantity: productions
+        .filter((production) => production.production_date >= weekStartKey && production.production_date <= todayKey)
+        .reduce((total, production) => total + production.quantity, 0),
+      registrations: productions.length,
+    },
   }
 }

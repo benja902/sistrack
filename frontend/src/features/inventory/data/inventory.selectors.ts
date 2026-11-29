@@ -17,6 +17,10 @@ export function summarizeExistences(existences: InventoryExistence[]): Inventory
   )
 }
 
+export function formatSignedQuantity(quantity: number) {
+  return quantity > 0 ? `+${quantity}` : String(quantity)
+}
+
 export function sumMovementQuantity(movements: InventoryMovement[], type: InventoryMovementType) {
   return movements
     .filter((movement) => movement.type === type)

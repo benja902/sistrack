@@ -76,6 +76,19 @@ const movement: InventoryMovementApi = {
   created_at: '2026-09-13T10:20:00-05:00',
 }
 
+const productionEntry: InventoryMovementApi = {
+  ...movement,
+  id: '12000000-0000-0000-0000-000000000077',
+  category: 'Lactantes',
+  movement_type: 'PRODUCTION',
+  quantity: 12,
+  physical_quantity_before: 141,
+  physical_quantity_after: 153,
+  reference_type: 'guinea_pig_production',
+  reference_id: '13000000-0000-0000-0000-000000000001',
+  description: 'Entrada por producción CUY-KOT-20260915-001.',
+}
+
 function jsonResponse(body: unknown, status = 200) {
   return {
     ok: status >= 200 && status < 300,
@@ -91,10 +104,11 @@ function installSuccessfulApiMock() {
     if (url.includes(`/inventory/existences/${existenceId}`)) {
       return jsonResponse({ ...existences[5], movements: [movement] })
     }
+    if (url.includes(`/inventory/movements/${productionEntry.id}`)) return jsonResponse(productionEntry)
     if (url.includes(`/inventory/movements/${movementId}`)) return jsonResponse(movement)
     if (url.includes('/inventory/existences')) return jsonResponse(existences)
     if (url.includes('center_code=CANCHAN')) return jsonResponse([])
-    if (url.includes('/inventory/movements')) return jsonResponse([movement])
+    if (url.includes('/inventory/movements')) return jsonResponse([movement, productionEntry])
     return jsonResponse({ detail: 'Ruta no simulada.' }, 404)
   }))
 }
@@ -181,6 +195,28 @@ describe('InventoryMovementPage', () => {
     fireEvent.change(screen.getByLabelText('Centro de producción'), { target: { value: 'Canchán' } })
 
     expect(await screen.findByRole('heading', { name: 'Sin movimientos' })).toBeInTheDocument()
+  })
+
+  it('muestra la entrada por producción con cantidad positiva y su filtro', async () => {
+    renderInventory('/inventario/movimientos')
+
+    expect(await screen.findByText('MOV-00000077')).toBeInTheDocument()
+    expect(screen.getAllByText('Entrada por producción').length).toBeGreaterThan(0)
+    expect(screen.getByText('+12')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resumen de movimientos mostrados' })).toHaveTextContent('12')
+
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'Salida por venta' } })
+    expect(screen.queryByText('MOV-00000077')).not.toBeInTheDocument()
+  })
+
+  it('explica la entrada por producción en el detalle del movimiento', async () => {
+    renderInventory(`/inventario/movimientos/${productionEntry.id}`)
+
+    expect(await screen.findByRole('heading', { name: 'Detalle de movimiento' })).toBeInTheDocument()
+    expect(screen.getByText('141 + 12 = 153')).toBeInTheDocument()
+    expect(
+      screen.getByText('Efecto de la entrada por producción sobre la existencia de la categoría.'),
+    ).toBeInTheDocument()
   })
 
   it('consulta el impacto persistido y enlaza la existencia afectada', async () => {

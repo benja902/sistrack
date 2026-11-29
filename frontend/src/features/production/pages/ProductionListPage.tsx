@@ -1,4 +1,5 @@
 import { BarChart3, Droplets, GitBranch, PackageCheck } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 
 import type { AdminLayoutContext } from '@/components/layout/AdminLayout'
@@ -6,6 +7,7 @@ import { buttonStyles } from '@/components/ui/button.styles'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { cn } from '@/utils/cn'
 
+import { GuineaPigProductionPanel } from '../components/GuineaPigProductionPanel'
 import { ProductionChart } from '../components/ProductionChart'
 import { ProductionEmptyState } from '../components/ProductionEmptyState'
 import { ProductionRecords } from '../components/ProductionRecords'
@@ -14,6 +16,13 @@ import { ProductionSummaryCard } from '../components/ProductionSummaryCard'
 import { toProductionListData } from '../data/production.mapper'
 import { useMilkProductions } from '../queries/production.queries'
 
+type ProductKey = 'leche' | 'cuyes'
+
+const products: Array<{ key: ProductKey; label: string }> = [
+  { key: 'leche', label: 'Leche' },
+  { key: 'cuyes', label: 'Cuyes' },
+]
+
 const centerCodes = {
   Kotosh: 'KOTOSH',
   Canchán: 'CANCHAN',
@@ -21,6 +30,7 @@ const centerCodes = {
 
 export function ProductionListPage() {
   const { selectedCenter } = useOutletContext<AdminLayoutContext>()
+  const [product, setProduct] = useState<ProductKey>('leche')
   const centerCode = selectedCenter === 'Todos los centros' ? undefined : centerCodes[selectedCenter]
   const productionQuery = useMilkProductions(centerCode)
   const data = productionQuery.data
@@ -33,7 +43,7 @@ export function ProductionListPage() {
         <PageHeader
           title="Producción"
           description="Consulta y seguimiento de la producción registrada."
-          action={data && data.records.length > 0 ? (
+          action={product === 'leche' && data && data.records.length > 0 ? (
             <Link className={cn(buttonStyles({ variant: 'secondary', size: 'md' }), 'w-fit')} to="/trazabilidad">
               <GitBranch className="size-4 text-ui-brand" aria-hidden="true" />
               Consultar trazabilidad
@@ -41,7 +51,27 @@ export function ProductionListPage() {
           ) : undefined}
         />
 
-        {productionQuery.isPending ? (
+        <div role="tablist" aria-label="Producto" className="flex w-fit gap-1 rounded-ui-sm border border-ui-border bg-white p-1">
+          {products.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={product === key}
+              className={cn(
+                'h-8 rounded-md px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-brand',
+                product === key ? 'bg-ui-brand text-white' : 'text-ui-muted hover:bg-ui-canvas hover:text-ui-ink',
+              )}
+              onClick={() => setProduct(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {product === 'cuyes' ? (
+          <GuineaPigProductionPanel selectedCenter={selectedCenter} />
+        ) : productionQuery.isPending ? (
           <ProductionRequestState state="loading" />
         ) : productionQuery.isError ? (
           <ProductionRequestState state="error" onRetry={() => productionQuery.refetch()} />

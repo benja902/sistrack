@@ -9,6 +9,7 @@ import type {
 const movementLabels: Record<InventoryMovementApi['movement_type'], InventoryMovementType> = {
   SALE: 'Salida por venta',
   MORTALITY: 'Mortalidad',
+  PRODUCTION: 'Entrada por producción',
 }
 
 export function toInventoryExistence(source: InventoryExistenceApi): InventoryExistence {

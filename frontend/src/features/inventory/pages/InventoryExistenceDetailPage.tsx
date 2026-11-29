@@ -5,7 +5,7 @@ import { InventoryRequestState } from '../components/InventoryRequestState'
 import { InventorySummaryCard } from '../components/InventorySummaryCard'
 import { MovementTypeBadge } from '../components/MovementTypeBadge'
 import { toInventoryExistence, toInventoryMovement } from '../data/inventory.mapper'
-import { formatInventoryDateTime } from '../data/inventory.selectors'
+import { formatInventoryDateTime, formatSignedQuantity } from '../data/inventory.selectors'
 import { useInventoryExistence } from '../queries/inventory.queries'
 
 export function InventoryExistenceDetailPage() {
@@ -102,7 +102,7 @@ export function InventoryExistenceDetailPage() {
                   <tr key={movement.id}>
                     <td className="px-5 py-3.5 font-medium text-ink">{formatInventoryDateTime(movement.occurredAt)}</td>
                     <td className="px-4 py-3.5"><MovementTypeBadge type={movement.type} /></td>
-                    <td className="px-4 py-3.5 text-right font-bold">{movement.quantity}</td>
+                    <td className="px-4 py-3.5 text-right font-bold">{formatSignedQuantity(movement.quantity)}</td>
                     <td className="px-4 py-3.5 font-mono font-semibold">{movement.reference}</td>
                     <td className="px-5 py-3.5 text-right"><Link className="font-semibold text-primary hover:underline" to={`/inventario/movimientos/${movement.id}`}>Ver detalle</Link></td>
                   </tr>

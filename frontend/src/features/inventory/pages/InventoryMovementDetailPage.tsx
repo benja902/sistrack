@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { InventoryRequestState } from '../components/InventoryRequestState'
 import { MovementTypeBadge } from '../components/MovementTypeBadge'
 import { toInventoryMovement } from '../data/inventory.mapper'
-import { formatInventoryDateTime } from '../data/inventory.selectors'
+import { formatInventoryDateTime, formatSignedQuantity } from '../data/inventory.selectors'
 import { useInventoryMovement } from '../queries/inventory.queries'
 
 export function InventoryMovementDetailPage() {
@@ -64,7 +64,7 @@ export function InventoryMovementDetailPage() {
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 text-[13px]">
             <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Tipo</dt><dd className="mt-0.5 font-medium text-ink">{movement.type}</dd></div>
             <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Fecha y hora</dt><dd className="mt-0.5 font-medium text-ink">{formatInventoryDateTime(movement.occurredAt)}</dd></div>
-            <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Cantidad</dt><dd className="mt-0.5 text-lg font-bold text-primary">{movement.quantity} ejemplares</dd></div>
+            <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Cantidad</dt><dd className="mt-0.5 text-lg font-bold text-primary">{formatSignedQuantity(movement.quantity)} ejemplares</dd></div>
             <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Registrado por</dt><dd className="mt-0.5 font-medium text-ink">{movement.registeredBy}</dd></div>
             <div className="col-span-2"><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate">Descripción</dt><dd className="mt-0.5 font-medium text-ink">{movement.description}</dd></div>
           </dl>
@@ -82,15 +82,15 @@ export function InventoryMovementDetailPage() {
         <div className="flex flex-col justify-between gap-2 border-b border-border-subtle pb-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-bold text-ink">Impacto en inventario</h2>
-            <p className="mt-0.5 text-xs text-slate">Efecto de la salida física sobre la existencia de la categoría.</p>
+            <p className="mt-0.5 text-xs text-slate">{movement.quantity > 0 ? 'Efecto de la entrada por producción sobre la existencia de la categoría.' : 'Efecto de la salida física sobre la existencia de la categoría.'}</p>
           </div>
           <code className="w-fit rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs text-slate">
-            {movement.physicalStockBefore} − {Math.abs(movement.quantity)} = {movement.physicalStockAfter}
+            {movement.physicalStockBefore} {movement.quantity > 0 ? '+' : '−'} {Math.abs(movement.quantity)} = {movement.physicalStockAfter}
           </code>
         </div>
         <div className="mt-5 grid gap-5 md:grid-cols-3">
           <div className="rounded-xl border border-border-subtle bg-canvas p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate">Existencia antes</p><p className="mt-2 text-3xl font-bold text-ink">{movement.physicalStockBefore}</p><p className="text-xs text-slate">ejemplares</p></div>
-          <div className="rounded-xl border border-border-subtle bg-canvas p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate">Variación</p><p className="mt-2 text-3xl font-bold text-primary">{movement.quantity}</p><p className="text-xs text-slate">ejemplares</p></div>
+          <div className="rounded-xl border border-border-subtle bg-canvas p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate">Variación</p><p className="mt-2 text-3xl font-bold text-primary">{formatSignedQuantity(movement.quantity)}</p><p className="text-xs text-slate">ejemplares</p></div>
           <div className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">Existencia después</p><p className="mt-2 text-3xl font-bold text-emerald-700">{movement.physicalStockAfter}</p><p className="text-xs text-emerald-800">ejemplares</p></div>
         </div>
       </section>

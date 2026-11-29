@@ -9,8 +9,8 @@ export const inventoryCategories = [
 ] as const
 
 export type InventoryCategory = (typeof inventoryCategories)[number]
-export type InventoryMovementTypeApi = 'SALE' | 'MORTALITY'
-export type InventoryMovementType = 'Salida por venta' | 'Mortalidad'
+export type InventoryMovementTypeApi = 'SALE' | 'MORTALITY' | 'PRODUCTION'
+export type InventoryMovementType = 'Salida por venta' | 'Mortalidad' | 'Entrada por producción'
 
 export type InventoryCenterApi = {
   id: string

@@ -98,3 +98,58 @@ export type MilkProductionCreate = {
     liters: number
   }>
 }
+
+export type GuineaPigProductionApi = {
+  id: string
+  production_code: string
+  production_date: string
+  category:
+    | 'Adultos / reproductores H'
+    | 'Adultos / reproductores M'
+    | 'Lactantes'
+    | 'Destete H'
+    | 'Destete M'
+    | 'Juvenil H'
+    | 'Juvenil M'
+  quantity: number
+  responsible: string
+  responsible_actor: {
+    id: string
+    full_name: string
+  } | null
+  registered_by_user_id: string
+  registered_by: {
+    id: string
+    full_name: string
+  }
+  inventory_movement_id: string
+  created_at: string
+  center: ProductionCenterApi
+  product: {
+    id: string
+    sku: 'CUYES'
+    name: 'Cuyes'
+    unit_of_measure: string
+  }
+}
+
+export type GuineaPigProductionRecord = {
+  id: string
+  code: string
+  date: string
+  center: ProductionCenter
+  category: GuineaPigProductionApi['category']
+  quantity: number
+  responsible: string
+  registeredBy: string
+  inventoryMovementId: string
+}
+
+export type GuineaPigProductionData = {
+  records: GuineaPigProductionRecord[]
+  summary: {
+    todayQuantity: number
+    weeklyQuantity: number
+    registrations: number
+  }
+}

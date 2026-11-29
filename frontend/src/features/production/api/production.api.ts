@@ -1,6 +1,7 @@
 import { apiFetch } from '@/services/http'
 
 import type {
+  GuineaPigProductionApi,
   MilkProductionApi,
   MilkProductionCreate,
   MilkProductionDetailApi,
@@ -21,4 +22,9 @@ export function createMilkProduction(payload: MilkProductionCreate) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+}
+
+export function fetchGuineaPigProductions(centerCode?: string) {
+  const query = centerCode ? `?center_code=${encodeURIComponent(centerCode)}` : ''
+  return apiFetch<GuineaPigProductionApi[]>(`/production/guinea-pigs${query}`)
 }

@@ -8,7 +8,11 @@ import { AuthProvider } from '@/features/auth/AuthProvider'
 
 import { ProductionDetailPage } from './pages/ProductionDetailPage'
 import { ProductionListPage } from './pages/ProductionListPage'
-import type { MilkProductionApi, MilkProductionDetailApi } from './types/production.types'
+import type {
+  GuineaPigProductionApi,
+  MilkProductionApi,
+  MilkProductionDetailApi,
+} from './types/production.types'
 
 const productionId = '10000000-0000-0000-0000-000000000001'
 const authenticatedUser = {
@@ -51,6 +55,29 @@ const production: MilkProductionApi = {
   },
 }
 
+const movementId = '12000000-0000-0000-0000-000000000099'
+
+const guineaPigProduction: GuineaPigProductionApi = {
+  id: '13000000-0000-0000-0000-000000000001',
+  production_code: 'CUY-KOT-20260915-001',
+  production_date: '2026-09-15',
+  category: 'Lactantes',
+  quantity: 12,
+  responsible: 'Jheni',
+  responsible_actor: { id: '00000000-0000-0000-0000-000000000402', full_name: 'Jheni' },
+  registered_by_user_id: '00000000-0000-0000-0000-000000000501',
+  registered_by: { id: '00000000-0000-0000-0000-000000000501', full_name: 'Abraham' },
+  inventory_movement_id: movementId,
+  created_at: '2026-09-15T08:00:00-05:00',
+  center: production.center,
+  product: {
+    id: '00000000-0000-0000-0000-000000000202',
+    sku: 'CUYES',
+    name: 'Cuyes',
+    unit_of_measure: 'ejemplares',
+  },
+}
+
 const detail: MilkProductionDetailApi = {
   ...production,
   details: [
@@ -72,6 +99,9 @@ function installSuccessfulApiMock() {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.endsWith('/auth/me')) return jsonResponse(authenticatedUser)
+    if (url.includes('/production/guinea-pigs')) {
+      return jsonResponse(url.includes('center_code=CANCHAN') ? [] : [guineaPigProduction])
+    }
     if (url.includes(`/${productionId}`)) return jsonResponse(detail)
     if (url.includes('center_code=CANCHAN')) return jsonResponse([])
     return jsonResponse([production])
@@ -139,6 +169,38 @@ describe('ProductionListPage', () => {
     )).toBeInTheDocument()
     expect(screen.getByText('No existen registros de producción de leche para el centro Canchán.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Registros de producción' })).not.toBeInTheDocument()
+  })
+
+  it('muestra la producción de cuyes y enlaza con su entrada de inventario', async () => {
+    renderProduction()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Cuyes' }))
+
+    expect(await screen.findByRole('heading', { name: 'Registros de producción de cuyes' })).toBeInTheDocument()
+    expect(screen.getByText('CUY-KOT-20260915-001')).toBeInTheDocument()
+    expect(screen.getByText('Lactantes')).toBeInTheDocument()
+    expect(screen.getByText('12 ejemplares')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Ver entrada/ })).toHaveAttribute(
+      'href',
+      `/inventario/movimientos/${movementId}`,
+    )
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar por código de producción' }), {
+      target: { value: 'SIN-COINCIDENCIA' },
+    })
+    expect(screen.getByText('No se encontraron registros.')).toBeInTheDocument()
+  })
+
+  it('muestra un estado vacío de cuyes para un centro sin registros', async () => {
+    renderProduction()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Cuyes' }))
+    await screen.findByRole('heading', { name: 'Registros de producción de cuyes' })
+    fireEvent.change(screen.getByLabelText('Centro de producción'), { target: { value: 'Canchán' } })
+
+    expect(await screen.findByText(
+      'Aún no existen registros de producción de cuyes para el centro seleccionado.',
+    )).toBeInTheDocument()
   })
 
   it('muestra el estado de error y permite reintentar', async () => {
