@@ -91,7 +91,7 @@ export function InventoryMovementDetailPage() {
         <div className="mt-5 grid gap-5 md:grid-cols-3">
           <div className="rounded-xl border border-border-subtle bg-canvas p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate">Existencia antes</p><p className="mt-2 text-3xl font-bold text-ink">{movement.physicalStockBefore}</p><p className="text-xs text-slate">ejemplares</p></div>
           <div className="rounded-xl border border-border-subtle bg-canvas p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate">Variación</p><p className="mt-2 text-3xl font-bold text-primary">{formatSignedQuantity(movement.quantity)}</p><p className="text-xs text-slate">ejemplares</p></div>
-          <div className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">Existencia después</p><p className="mt-2 text-3xl font-bold text-emerald-700">{movement.physicalStockAfter}</p><p className="text-xs text-emerald-800">ejemplares</p></div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">Existencia después</p><p className="mt-2 text-3xl font-bold text-emerald-700">{movement.physicalStockAfter}</p><p className="text-xs text-emerald-800">ejemplares</p></div>
         </div>
       </section>
 
