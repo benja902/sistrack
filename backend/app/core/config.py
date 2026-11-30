@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     )
     data_source: Literal["local", "campo"] = Field(default="local", validation_alias="DATA_SOURCE")
     campo_database_url: str | None = Field(default=None, validation_alias="CAMPO_DATABASE_URL")
+    campo_api_url: str | None = Field(default=None, validation_alias="CAMPO_API_URL")
+    campo_api_username: str | None = Field(default=None, validation_alias="CAMPO_API_USERNAME")
+    campo_api_password: SecretStr | None = Field(
+        default=None, validation_alias="CAMPO_API_PASSWORD"
+    )
+    campo_api_device_id: UUID = Field(
+        default=uuid5(NAMESPACE_URL, "sitrack:administracion:dispositivo"),
+        validation_alias="CAMPO_API_DEVICE_ID",
+    )
     cors_origins: str = Field(default="http://localhost:5173", validation_alias="CORS_ORIGINS")
     jwt_secret: str | None = Field(default=None, validation_alias="JWT_SECRET")
     jwt_algorithm: Literal["HS256"] = Field(default="HS256", validation_alias="JWT_ALGORITHM")

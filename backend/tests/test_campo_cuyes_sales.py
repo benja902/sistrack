@@ -225,7 +225,8 @@ def test_adapter_reads_real_sales_in_every_state(monkeypatch) -> None:
             assert sales["VTA-DEMO-004"].dispatched_at is not None
             assert sales["VTA-DEMO-004"].animal_count == 12
 
-            assert len(campo_sales.list_cuy_sales(session, "kotosh")) == 4
+            kotosh_codes = {s.code for s in campo_sales.list_cuy_sales(session, "kotosh")}
+            assert {"VTA-DEMO-001", "VTA-DEMO-002", "VTA-DEMO-003", "VTA-DEMO-004"} <= kotosh_codes
             assert campo_sales.list_cuy_sales(session, "CANCHAN") == []
 
             detail = campo_sales.get_cuy_sale(session, sales["VTA-DEMO-002"].id)

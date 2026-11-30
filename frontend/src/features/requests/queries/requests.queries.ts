@@ -5,13 +5,16 @@ import { inventoryQueryKeys } from '@/features/inventory/queries/inventory.queri
 import {
   authorizeGuineaPigRequest,
   confirmGuineaPigRequest,
+  createCuySale,
   createGuineaPigRequest,
   fetchCuySale,
+  fetchCuySaleOptions,
   fetchCuySales,
   fetchGuineaPigRequest,
   fetchGuineaPigRequests,
   registerGuineaPigRequestPayment,
 } from '../api/requests.api'
+import type { CuySaleCreate } from '../types/cuyes-sales.types'
 import type { GuineaPigRequestCreate, RequestStatus } from '../types/request.types'
 
 export const requestQueryKeys = {
@@ -85,5 +88,20 @@ export function useCuySale(saleId: string) {
     queryKey: [...requestQueryKeys.all, 'cuy-sale', saleId],
     queryFn: () => fetchCuySale(saleId),
     enabled: Boolean(saleId),
+  })
+}
+
+export function useCuySaleOptions() {
+  return useQuery({
+    queryKey: [...requestQueryKeys.all, 'cuy-sale-options'],
+    queryFn: fetchCuySaleOptions,
+  })
+}
+
+export function useCreateCuySale() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CuySaleCreate) => createCuySale(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: requestQueryKeys.all }),
   })
 }

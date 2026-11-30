@@ -1,4 +1,4 @@
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 
@@ -33,6 +33,10 @@ export function CuySalesListPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">Ventas y solicitudes</h1>
           <p className="mt-1 text-sm text-slate">Órdenes registradas en campo para {selectedCenter.toLowerCase()}. Solo consulta.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+        <Link className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary/90" to="/solicitudes/nueva">
+          <Plus className="size-4" aria-hidden="true" /> Nueva venta
+        </Link>
         <label className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate">
           Estado
           <select
@@ -46,6 +50,7 @@ export function CuySalesListPage() {
             ))}
           </select>
         </label>
+        </div>
       </header>
 
       {visible.length === 0 ? (

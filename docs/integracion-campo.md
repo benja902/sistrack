@@ -43,7 +43,8 @@ pasar de una fuente a otra sin cambiar código.
 | Cuyes, paso 1: Inventario (saldos y Kardex) | **Hecho**: vistas `02_admin_read_cuyes_inventario.sql`, adaptador `cuyes_inventory.py`, pantallas de solo consulta |
 | Cuyes, paso 2: Ventas (órdenes, reserva, pago, despacho, entrega) | **Hecho**: vistas `03_admin_read_cuyes_ventas.sql`, adaptador `cuyes_sales.py`, pantallas de solo consulta |
 | Cuyes, paso 3: conteos físicos (esperado, observado, diferencia, estado) | **Hecho**: vistas `04_admin_read_cuyes_conteos.sql`, adaptador `cuyes_counts.py`, pestaña Conteos de solo consulta. Abrir incidencias desde las diferencias sigue pendiente (P-11) |
-| Cuyes, acciones de ADMIN (crear venta, pago, PIN, conductor, revisar conteos) | Pendiente: por la API de campo (P-12) |
+| Cuyes, acción de ADMIN: **crear venta** | **Hecho** por la API de campo (`api_client.py`, `cuyes_sales_commands.py`), probada contra el Django real de campo (P-12) |
+| Cuyes, otras acciones de ADMIN (pago, conductor, cancelar, revisar conteos, PIN y comprobantes) | Pendiente, con el mismo cliente |
 | Nota | Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
 
 ## Plan para cuyes (decisiones D-32 y D-33)
@@ -87,7 +88,8 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
 
    Para cuyes, sembrar además, en este orden: `python <este-repo>/backend/sql/campo/seed_reference_cuyes.py <ruta-al-repo-de-campo>`
    `seed_reference_ventas.py` (cuatro órdenes: solicitada, reservada, pagada y entregada) y
-   `seed_reference_conteos.py` (un conteo pendiente con diferencia y uno rechazado)
+   `seed_reference_conteos.py` (un conteo pendiente con diferencia y uno rechazado). El aviso a galponeros solo se genera si
+   existe un GALPONERO con rol en el centro; la siembra de pruebas no lo crea
    (dos centros, pozas, lotes, saldos y un Kardex coherentes; no usar `seed_direction_demo`, que solo corre en un clon
    aislado).
 
@@ -109,7 +111,7 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
 
 Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre. Las pruebas de
 integración están en `tests/test_campo_milk.py`, `tests/test_campo_logistics.py` y
-`tests/test_campo_cuyes_inventory.py` , `tests/test_campo_cuyes_sales.py` y `tests/test_campo_cuyes_counts.py`.
+`tests/test_campo_cuyes_inventory.py` , `tests/test_campo_cuyes_sales.py` , `tests/test_campo_cuyes_counts.py` y `tests/test_campo_api_client.py`.
 
 **Montar PostgreSQL local para esto (Windows):** hay PostgreSQL 17 instalado en Program Files (carpeta PostgreSQL/17/bin). Un
 clúster desechable se crea con `initdb -D <carpeta> -U postgres -A trust`, se arranca con
@@ -128,6 +130,52 @@ datos reales y se puede borrar y recrear.
 - `POST /inventory/movements` responde 409 con `DATA_SOURCE=campo`: el inventario es de consulta.
 - Frontend: `/inventario` y `/inventario/movimientos` consultan primero `/inventory/source` y muestran la pantalla de
   campo o la local. Las pantallas de detalle siguen siendo las locales y solo se alcanzan desde el flujo local.
+
+## Acciones de ADMIN por la API de campo
+
+Decisión P-12 y razones: [por-que-escribir-por-la-api-de-campo.md](por-que-escribir-por-la-api-de-campo.md).
+
+| Variable | Para qué |
+| --- | --- |
+| `CAMPO_API_URL` | Dirección base de la API de campo (por ejemplo `https://campo.ejemplo.pe`) |
+| `CAMPO_API_USERNAME` | Cuenta ADMIN dedicada (por ejemplo `admin_sitrack`) |
+| `CAMPO_API_PASSWORD` | Su clave. Solo en `.env`, nunca en Git |
+| `CAMPO_API_DEVICE_ID` | Opcional: UUID del dispositivo «Administración Sitrack». Si falta se usa uno fijo y estable |
+
+- **Cliente** (`app/integration/campo/api_client.py`): inicia sesión una vez (cookie de sesión y token CSRF, como un
+  navegador), registra el dispositivo, envía cada acción como comando con un `event_id` nuevo y, si la sesión vence, vuelve a
+  iniciar sesión una vez y repite. Un reenvío seguro exige el **mismo** `event_id`, `occurred_at` y contenido: la huella de
+  idempotencia de campo cubre todo el sobre. Los rechazos de campo llegan como «recibo de operación» (`status` `RECHAZADA` y
+  el error dentro), y el cliente los traduce a `CampoApiError`.
+- **Crear venta**: `POST /requests/cuyes/ventas` (líneas por unidad con categoría y calidad exactas y el precio que escribe el
+  administrador, porque campo no tiene lista de precios) y `GET /requests/cuyes/ventas/opciones` (centros con cuyes
+  habilitados y puntos de venta, de las vistas `v_cuyes_centros_habilitados` y `v_cuyes_puntos_venta`). Campo valida, crea
+  la orden en estado SOLICITADO, guarda su historial y avisa a los galponeros del centro. No reserva ni descuenta animales.
+- Errores: sin `CAMPO_API_URL` responde 503; campo caído, 503; cuenta sin permiso o credenciales malas, 502; validación de
+  campo, 422 con su mensaje.
+- Frontend: en `/solicitudes` el botón **Nueva venta** abre el formulario (cliente, centro, modalidad, punto, líneas y
+  motivo). Con `DATA_SOURCE=local` sigue el formulario anterior.
+- **La cuenta de servicio no puede tener contraseña temporal**: campo bloquea con `PASSWORD_CHANGE_REQUIRED` a quien la
+  tenga. Quien la cree debe cambiarla una vez (`POST /api/v1/auth/change-password`).
+- En Vercel cada arranque en frío vuelve a iniciar sesión; el límite de campo es de 5 intentos por usuario cada 5 minutos.
+
+### Probar contra el Django real de campo (sin tocar sus datos)
+
+1. Con la copia local ya montada (ver arriba), preparar la cuenta de servicio y habilitar cuyes en los centros:
+   `ADMIN_SERVICE_PASSWORD=<clave de 12+ caracteres> python <este-repo>/backend/sql/campo/seed_reference_admin_api.py <ruta-al-repo-de-campo>`
+2. Aplicar de nuevo `03_admin_read_cuyes_ventas.sql` (trae las dos vistas de opciones).
+3. Levantar el servidor de campo con las variables de su entorno de pruebas (`DEBUG=True`, `DATABASE_URL`, `SECRET_KEY`,
+   `ALLOWED_HOSTS=localhost,127.0.0.1`): `python manage.py runserver 127.0.0.1:8765 --noreload`.
+4. Ejecutar la prueba real:
+
+   ```powershell
+   $env:CAMPO_API_TEST_URL='http://127.0.0.1:8765'; $env:CAMPO_API_TEST_PASSWORD='<la clave del paso 1>'
+   $env:CAMPO_TEST_DATABASE_URL='postgresql+psycopg://postgres@127.0.0.1:55440/sitrap_ref'
+   cd backend; .venv\Scripts\python.exe -m pytest tests/test_campo_api_client.py -q
+   ```
+
+Sin esas variables esa prueba se omite y las 21 restantes (con un campo simulado) corren siempre. Esa prueba crea órdenes
+en la base local de pruebas; por eso las demás pruebas comparan por código y no por cantidad.
 
 ## Conteos físicos de cuyes con `DATA_SOURCE=campo`
 

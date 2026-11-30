@@ -1,6 +1,11 @@
 import { apiFetch } from '@/services/http'
 
-import type { CuySaleApi, CuySaleDetailApi } from '../types/cuyes-sales.types'
+import type {
+  CuySaleApi,
+  CuySaleCreate,
+  CuySaleDetailApi,
+  CuySaleOptions,
+} from '../types/cuyes-sales.types'
 import type { GuineaPigRequest, GuineaPigRequestCreate, RequestStatus } from '../types/request.types'
 
 function listQuery(centerCode?: string, status?: RequestStatus) {
@@ -54,4 +59,16 @@ export function fetchCuySales(centerCode?: string) {
 
 export function fetchCuySale(saleId: string) {
   return apiFetch<CuySaleDetailApi>(`/requests/cuyes/ventas/${saleId}`)
+}
+
+export function fetchCuySaleOptions() {
+  return apiFetch<CuySaleOptions>('/requests/cuyes/ventas/opciones')
+}
+
+export function createCuySale(payload: CuySaleCreate) {
+  return apiFetch<CuySaleDetailApi>('/requests/cuyes/ventas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
 }

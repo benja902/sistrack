@@ -77,3 +77,18 @@ select
     l.total
 from cuyes_saleline l
 left join cuyes_breedingmodule m on m.id = l.module_id;
+
+-- Opciones para crear una venta desde administración. Solo centros activos con cuyes habilitados
+-- (la misma condición que campo exige al crear la orden) y puntos de venta activos.
+create or replace view admin_read.v_cuyes_centros_habilitados as
+select c.id, c.code, c.name
+from catalog_location c
+join catalog_centerproduct cp on cp.center_id = c.id and cp.enabled
+join catalog_product p        on p.id = cp.product_id
+where c.kind = 'CENTRO' and c.active
+  and p.code = 'CUYES' and p.active and p.unit_id = 'UN';
+
+create or replace view admin_read.v_cuyes_puntos_venta as
+select c.id, c.code, c.name
+from catalog_location c
+where c.kind = 'PUNTO_VENTA' and c.active;

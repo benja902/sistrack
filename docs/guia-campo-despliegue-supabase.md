@@ -179,7 +179,12 @@ Cómo lo resolvemos nosotros (ya decidido leyendo tu código; **no necesitas hac
   "name": "Administración Sitrack"}`) y envía ese `device_id`, un `event_id` nuevo por acción y `occurred_at` en cada comando.
   `owned_device` exige que el dispositivo sea de esa cuenta y esté activo; no hace falta que lo crees tú.
 - **Cuenta.** Una cuenta ADMIN dedicada (por ejemplo `admin_sitrack`), con rol ADMIN global (`require_admin` exige
-  asignación global). Se crea con tu API de cuentas (`/api/v1/users`) o con `bootstrap_admin`.
+  asignación global). Se crea con tu API de cuentas (`/api/v1/users`) o con `bootstrap_admin`. **Importante:** tu
+  `ReadyAccount` bloquea con `PASSWORD_CHANGE_REQUIRED` a toda cuenta con contraseña temporal, así que la cuenta de servicio
+  debe cambiar su contraseña una vez (`POST /api/v1/auth/change-password`) antes de que administración pueda usarla.
+  Nos pasas el usuario y la clave final **por un canal privado**.
+- **Ya probado.** Administración ya crea ventas (`SALE_CREATE`) contra una copia local de tu sistema: inicio de sesión con
+  CSRF, registro del dispositivo, el comando, el rechazo de campo (por ejemplo centro inexistente) y el reenvío idempotente.
 - **Qué comandos usaremos.** Solo los de `ADMIN_ACTIONS` de `sales_services.py`: `SALE_CREATE`, `SALE_PROPOSAL_REVIEW`,
   `SALE_PAY`, `SALE_DRIVER`, `SALE_COLLECT`, `SALE_CANCEL`, `SALE_WEIGH`, `SALE_FINANCE` y `SALE_RESOLVE_STOCK`, más `pin` y
   `vouchers`. Los de GALPONERO y TRANSPORTE (`CONFIRM`, `REJECT`, `SELECT`, `PICKUP`, `ARRIVE`...) **no** los hará

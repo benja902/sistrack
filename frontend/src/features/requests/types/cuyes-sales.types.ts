@@ -61,3 +61,29 @@ export type CuySaleApi = {
 }
 
 export type CuySaleDetailApi = CuySaleApi & { lines: CuySaleLineApi[] }
+
+export type CuyLocationOption = { id: string; code: string; name: string }
+
+export type CuySaleOptions = {
+  centers: CuyLocationOption[]
+  points: CuyLocationOption[]
+}
+
+export type CuySaleItemCreate = {
+  category: 'MACHO' | 'HEMBRA'
+  quality: CuyQuality
+  units: number
+  unit_price: string
+}
+
+export type CuySaleCreate = {
+  center_id: string
+  mode: SaleMode
+  point_id: string | null
+  client_name: string
+  client_reference: string
+  client_contact: string
+  currency: 'PEN' | 'USD'
+  reason: string
+  items: CuySaleItemCreate[]
+}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,15 +65,24 @@ const detail: CuySaleDetailApi = {
   }],
 }
 
+const saleOptions = {
+  centers: [{ id: 'center-kotosh', code: 'KOTOSH', name: 'Kotosh' }],
+  points: [{ id: 'point-1', code: 'P1', name: 'Punto de venta Huánuco' }],
+}
+
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
 }
 
 function installApiMock(dataSource: 'campo' | 'local') {
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.endsWith('/auth/me')) return jsonResponse(authenticatedUser)
     if (url.endsWith('/inventory/source')) return jsonResponse({ data_source: dataSource })
+    if (url.endsWith('/requests/cuyes/ventas/opciones')) return jsonResponse(saleOptions)
+    if (url.endsWith('/requests/cuyes/ventas') && init?.method === 'POST') {
+      return jsonResponse(detail, 201)
+    }
     if (url.includes(`/requests/cuyes/ventas/${saleId}`)) return jsonResponse(detail)
     if (url.includes('/requests/cuyes/ventas')) return jsonResponse([sale])
     if (url.includes('/requests/guinea-pigs')) return jsonResponse([])
@@ -111,7 +120,7 @@ afterEach(() => {
 })
 
 describe('Ventas de cuyes con datos de campo', () => {
-  it('lista las órdenes de campo sin ofrecer crear solicitudes', async () => {
+  it('lista las órdenes de campo y ofrece crear una venta, no una solicitud local', async () => {
     installApiMock('campo')
     renderRoute('/solicitudes')
 
@@ -121,6 +130,7 @@ describe('Ventas de cuyes con datos de campo', () => {
     expect(within(row!).getByText('Pagado')).toBeInTheDocument()
     expect(screen.getByText('S/ 304.00')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /nueva solicitud/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /nueva venta/i })).toBeInTheDocument()
   })
 
   it('muestra reserva, pago y entrega pendiente en el detalle, sin acciones de escritura', async () => {
@@ -134,6 +144,47 @@ describe('Ventas de cuyes con datos de campo', () => {
     expect(
       screen.queryByRole('button', { name: /confirmar|registrar|autorizar|crear/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('crea una venta enviando a campo los precios, las líneas y el punto de venta', async () => {
+    installApiMock('campo')
+    renderRoute('/solicitudes/nueva')
+
+    expect(await screen.findByRole('heading', { name: 'Nueva venta' })).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: /^Cliente$/ }), { target: { value: 'Cliente Tres' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Centro' }), { target: { value: 'center-kotosh' } })
+    fireEvent.change(screen.getByLabelText('Modalidad'), { target: { value: 'PUNTO' } })
+    fireEvent.change(screen.getByLabelText('Punto de venta'), { target: { value: 'point-1' } })
+    fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText('Precio unitario'), { target: { value: '38' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Motivo/ }), { target: { value: 'Pedido por teléfono' } })
+
+    expect(screen.getByText('S/ 304.00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Crear venta' }))
+
+    await waitFor(() => {
+      const post = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(post).toBeDefined()
+      expect(JSON.parse(String(post![1]!.body))).toEqual({
+        center_id: 'center-kotosh',
+        mode: 'PUNTO',
+        point_id: 'point-1',
+        client_name: 'Cliente Tres',
+        client_reference: '',
+        client_contact: '',
+        currency: 'PEN',
+        reason: 'Pedido por teléfono',
+        items: [{ category: 'HEMBRA', quality: 'A', units: 8, unit_price: '38.00' }],
+      })
+    })
+  })
+
+  it('no ofrece punto de venta en el recojo directo y no envía punto', async () => {
+    installApiMock('campo')
+    renderRoute('/solicitudes/nueva')
+
+    expect(await screen.findByRole('heading', { name: 'Nueva venta' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Punto de venta')).not.toBeInTheDocument()
   })
 
   it('mantiene el flujo local cuando la fuente no es campo', async () => {

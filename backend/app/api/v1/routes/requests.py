@@ -7,7 +7,15 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import require_roles
 from app.db.session import get_session
 from app.integration.campo import cuyes_sales as campo_sales
+from app.integration.campo import cuyes_sales_commands as campo_sales_commands
+from app.integration.campo.api_client import (
+    CampoApiClient,
+    CampoApiError,
+    CampoApiNotConfiguredError,
+    get_campo_api_client,
+)
 from app.integration.campo.cuyes_sales import CuySaleDetailRead, CuySaleRead
+from app.integration.campo.cuyes_sales_commands import CuySaleCreate, CuySaleOptions
 from app.integration.campo.db import get_campo_session_if_enabled, reject_writes_with_campo
 from app.modules.identity.models import User
 from app.modules.requests.schemas import (
@@ -149,6 +157,62 @@ def list_campo_sales(
     campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> list[CuySaleRead]:
     return campo_sales.list_cuy_sales(_require_campo(campo_session), center_code)
+
+
+def get_api_client() -> CampoApiClient:
+    try:
+        return get_campo_api_client()
+    except CampoApiNotConfiguredError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La conexión con la API de campo no está configurada.",
+        ) from error
+
+
+def _campo_http_error(error: CampoApiError) -> HTTPException:
+    """Translates a field rejection into a clear answer; its validation texts pass through."""
+    if error.status == 0:
+        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=error.message)
+    if error.status in (400, 422):
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error.message)
+    if error.code == "PERMISSION_DENIED" or error.status in (401, 403):
+        return HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            detail="La cuenta de administración no tiene permiso en el sistema de campo.",
+        )
+    if error.status == 409:
+        return HTTPException(status.HTTP_409_CONFLICT, detail=error.message)
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, detail=error.message)
+
+
+@campo_router.get("/opciones", response_model=CuySaleOptions)
+def get_campo_sale_options(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> CuySaleOptions:
+    return campo_sales_commands.get_sale_options(_require_campo(campo_session))
+
+
+@campo_router.post("", response_model=CuySaleDetailRead, status_code=status.HTTP_201_CREATED)
+def create_campo_sale(
+    payload: CuySaleCreate,
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+    client: CampoApiClient = Depends(get_api_client),
+) -> CuySaleDetailRead:
+    """Creates the sale in field through its API; field validates and notifies the shed workers."""
+    session = _require_campo(campo_session)
+    try:
+        sale_id = campo_sales_commands.create_sale(client, payload)
+    except CampoApiError as error:
+        raise _campo_http_error(error) from error
+    sale = campo_sales.get_cuy_sale(session, sale_id)
+    if sale is None:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Campo registró la venta pero todavía no se puede consultar.",
+        )
+    return sale
 
 
 @campo_router.get("/{sale_id}", response_model=CuySaleDetailRead)
