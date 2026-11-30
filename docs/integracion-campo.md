@@ -42,7 +42,9 @@ pasar de una fuente a otra sin cambiar código.
 | Trazabilidad | Pendiente |
 | Cuyes, paso 1: Inventario (saldos y Kardex) | **Hecho**: vistas `02_admin_read_cuyes_inventario.sql`, adaptador `cuyes_inventory.py`, pantallas de solo consulta |
 | Cuyes, paso 2: Ventas (órdenes, reserva, pago, despacho, entrega) | **Hecho**: vistas `03_admin_read_cuyes_ventas.sql`, adaptador `cuyes_sales.py`, pantallas de solo consulta |
-| Cuyes, paso 3 (conteos físicos) | Pendiente. Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
+| Cuyes, paso 3: conteos físicos (esperado, observado, diferencia, estado) | **Hecho**: vistas `04_admin_read_cuyes_conteos.sql`, adaptador `cuyes_counts.py`, pestaña Conteos de solo consulta. Abrir incidencias desde las diferencias sigue pendiente (P-11) |
+| Cuyes, acciones de ADMIN (crear venta, pago, PIN, conductor, revisar conteos) | Pendiente: por la API de campo (P-12) |
+| Nota | Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
 
 ## Plan para cuyes (decisiones D-32 y D-33)
 
@@ -58,7 +60,7 @@ Orden de trabajo, cada paso con vistas en `admin_read`, adaptador, pantalla de s
    `v_cuyes_kardex` (fecha, tipo, poza, lote, categoría, calidad, variación, motivo, autor).
 2. **Ventas (hecho):** `v_cuyes_ventas` (orden, estado, modalidad DIRECTO o PUNTO, centro, moneda, total, reserva, estado de pago,
    fechas) y su detalle. Sin comprobantes, PIN ni hashes.
-3. **Conteos físicos:** `v_cuyes_conteos` (poza, fecha, estado, categoría, calidad, esperado, observado, diferencia).
+3. **Conteos físicos (hecho):** `v_cuyes_conteos` (poza, fecha, estado, categoría, calidad, esperado, observado, diferencia).
 
 Estados de una venta en campo: SOLICITADO, AJUSTE_PENDIENTE, RESERVADO, PAGADO, EN_PREPARACION, EN_RUTA, EN_PUNTO,
 ENTREGADO, RECHAZADO, CANCELADO y VENCIDO. Para probar sin esperar a Supabase se siembra el esquema local con sus
@@ -84,7 +86,8 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    pendiente de recogida.
 
    Para cuyes, sembrar además, en este orden: `python <este-repo>/backend/sql/campo/seed_reference_cuyes.py <ruta-al-repo-de-campo>`
-   y `seed_reference_ventas.py` (cuatro órdenes: solicitada, reservada, pagada y entregada)
+   `seed_reference_ventas.py` (cuatro órdenes: solicitada, reservada, pagada y entregada) y
+   `seed_reference_conteos.py` (un conteo pendiente con diferencia y uno rechazado)
    (dos centros, pozas, lotes, saldos y un Kardex coherentes; no usar `seed_direction_demo`, que solo corre en un clon
    aislado).
 
@@ -94,6 +97,7 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
    psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/01_admin_read_leche.sql
    psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/02_admin_read_cuyes_inventario.sql
    psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/03_admin_read_cuyes_ventas.sql
+   psql -d sitrap_ref -v ON_ERROR_STOP=1 -f backend/sql/campo/04_admin_read_cuyes_conteos.sql
    ```
 
 4. Ejecutar la prueba de integración:
@@ -105,7 +109,7 @@ Se monta una copia local del esquema aplicando las **migraciones de campo** a un
 
 Sin `CAMPO_TEST_DATABASE_URL`, esa prueba se omite y el resto (con una sesión simulada) corre siempre. Las pruebas de
 integración están en `tests/test_campo_milk.py`, `tests/test_campo_logistics.py` y
-`tests/test_campo_cuyes_inventory.py` y `tests/test_campo_cuyes_sales.py`.
+`tests/test_campo_cuyes_inventory.py` , `tests/test_campo_cuyes_sales.py` y `tests/test_campo_cuyes_counts.py`.
 
 **Montar PostgreSQL local para esto (Windows):** hay PostgreSQL 17 instalado en Program Files (carpeta PostgreSQL/17/bin). Un
 clúster desechable se crea con `initdb -D <carpeta> -U postgres -A trust`, se arranca con
@@ -124,6 +128,22 @@ datos reales y se puede borrar y recrear.
 - `POST /inventory/movements` responde 409 con `DATA_SOURCE=campo`: el inventario es de consulta.
 - Frontend: `/inventario` y `/inventario/movimientos` consultan primero `/inventory/source` y muestran la pantalla de
   campo o la local. Las pantallas de detalle siguen siendo las locales y solo se alcanzan desde el flujo local.
+
+## Conteos físicos de cuyes con `DATA_SOURCE=campo`
+
+- Endpoint nuevo: `GET /inventory/cuyes/conteos?center_code=&only_differences=` (404 con `DATA_SOURCE=local`).
+- `v_cuyes_conteos` entrega una fila por detalle de conteo: esperado, observado, `difference = observado - esperado`
+  (negativa si faltan animales), estado (PENDIENTE, APLICADO o RECHAZADO) y quién lo revisó. El adaptador oculta los conteos
+  de apertura, que son el saldo inicial y no una diferencia.
+- Frontend: pestaña **Conteos** en Inventario, visible solo con datos de campo. Avisa de las líneas pendientes con diferencia.
+- Revisar un conteo (aprobar o rechazar) es una acción de ADMIN de campo (`CUY_REVIEW`): se hará por la API de campo en la
+  etapa de acciones de ADMIN, no desde esta pantalla.
+
+## Esquema real de campo verificado (2026-11-30)
+
+Se comparó el volcado de esquema de la base local de campo (`sitrap_schema.sql`, PostgreSQL 18) con la copia que se
+construye con las migraciones de GitHub `main`: **75 tablas, mismas columnas, tipos y disparadores**. Las vistas escritas
+contra la copia sirven contra la base real. La base real tiene datos (unas 2 600 filas).
 
 ## Ventas de cuyes con `DATA_SOURCE=campo`
 

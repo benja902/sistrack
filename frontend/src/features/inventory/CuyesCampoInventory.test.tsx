@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 
+import { InventoryCountsRoute } from './pages/InventoryCountsRoute'
 import { InventoryExistenceRoute } from './pages/InventoryExistenceRoute'
 import { InventoryMovementRoute } from './pages/InventoryMovementRoute'
-import type { CuyBalanceApi, CuyKardexApi } from './types/cuyes-campo.types'
+import type { CuyBalanceApi, CuyCountApi, CuyKardexApi } from './types/cuyes-campo.types'
 
 const authenticatedUser = {
   id: '00000000-0000-0000-0000-000000000501',
@@ -66,6 +67,57 @@ const kardex: CuyKardexApi[] = [
   },
 ]
 
+const counts: CuyCountApi[] = [
+  {
+    id: 'c1',
+    count_id: 'count-1',
+    center,
+    count_date: '2026-10-01',
+    registered_at: '2026-10-01T12:00:00Z',
+    state: 'PENDIENTE',
+    opening: false,
+    reason: 'Conteo mensual',
+    shed_code: 'G1',
+    pen_id: 'pen-1',
+    pen_code: 'K-G1-P1',
+    pen_purpose: 'MATERNIDAD',
+    lot_id: 'lot-1',
+    lot_provenance: 'Planta de reproductores',
+    category: 'HEMBRA',
+    quality: 'A',
+    expected: 40,
+    observed: 37,
+    difference: -3,
+    author_name: 'Gladys Galponera',
+    reviewed_by_name: null,
+    reviewed_at: null,
+  },
+  {
+    id: 'c2',
+    count_id: 'count-2',
+    center,
+    count_date: '2026-09-30',
+    registered_at: '2026-09-30T12:00:00Z',
+    state: 'APLICADO',
+    opening: false,
+    reason: '',
+    shed_code: 'G1',
+    pen_id: 'pen-3',
+    pen_code: 'K-G1-P3',
+    pen_purpose: 'ACABADO',
+    lot_id: 'lot-3',
+    lot_provenance: 'Lote de acabado',
+    category: 'MACHO',
+    quality: 'A',
+    expected: 35,
+    observed: 35,
+    difference: 0,
+    author_name: 'Gladys Galponera',
+    reviewed_by_name: 'Abraham',
+    reviewed_at: '2026-10-01T08:00:00Z',
+  },
+]
+
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
 }
@@ -77,6 +129,7 @@ function installApiMock(dataSource: 'campo' | 'local') {
     if (url.endsWith('/inventory/source')) return jsonResponse({ data_source: dataSource })
     if (url.includes('/inventory/cuyes/saldos')) return jsonResponse(balances)
     if (url.includes('/inventory/cuyes/kardex')) return jsonResponse(kardex)
+    if (url.includes('/inventory/cuyes/conteos')) return jsonResponse(counts)
     if (url.includes('/inventory/existences')) return jsonResponse([])
     return jsonResponse({ detail: 'Ruta no simulada.' }, 404)
   }))
@@ -93,6 +146,7 @@ function renderRoute(initialEntry: string) {
             <Route element={<AdminLayout />}>
               <Route path="inventario" element={<InventoryExistenceRoute />} />
               <Route path="inventario/movimientos" element={<InventoryMovementRoute />} />
+              <Route path="inventario/conteos" element={<InventoryCountsRoute />} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -133,6 +187,29 @@ describe('Inventario de cuyes con datos de campo', () => {
     expect(screen.getByText('-4')).toBeInTheDocument()
     expect(screen.getByText('56')).toBeInTheDocument()
     expect(screen.getByText('08/09/2026')).toBeInTheDocument()
+  })
+
+  it('muestra los conteos con su diferencia y avisa de lo pendiente de revisión', async () => {
+    installApiMock('campo')
+    renderRoute('/inventario/conteos')
+
+    const row = (await screen.findByText('K-G1-P1')).closest('tr')
+    expect(row).not.toBeNull()
+    expect(within(row!).getByText('-3')).toBeInTheDocument()
+    expect(within(row!).getByText('Pendiente de revisión')).toBeInTheDocument()
+    expect(screen.getByText('1 línea pendiente con diferencia.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Conteos' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /aprobar|rechazar|registrar|aplicar/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('devuelve a Existencias si se abre Conteos con el flujo local', async () => {
+    installApiMock('local')
+    renderRoute('/inventario/conteos')
+
+    expect(await screen.findByText('Sin existencias')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Conteos' })).not.toBeInTheDocument()
   })
 
   it('mantiene el flujo local cuando la fuente no es campo', async () => {

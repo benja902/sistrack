@@ -7,8 +7,8 @@
 
 Administración (este repositorio) es un portal propio de supervisión, incidencias por diferencia, trazabilidad e IA que
 **lee** los datos que registra el sistema de campo (SITRAP, de otro desarrollador) desde una base compartida en
-Supabase. Hoy lee **leche** (producción, despachos y recepciones) e **inventario y ventas de cuyes**; faltan los conteos de cuyes,
-trazabilidad e incidencias.
+Supabase. Hoy lee **leche** (producción, despachos y recepciones) e **inventario, ventas y conteos de cuyes**; faltan las acciones de
+ADMIN, trazabilidad e incidencias.
 
 ## Dónde está el código
 
@@ -23,9 +23,9 @@ trazabilidad e incidencias.
 
 | Comprobación | Resultado |
 | --- | --- |
-| Backend, pytest | 162 pasaron y 9 omitidas sin base de campo; con la copia local (`CAMPO_TEST_DATABASE_URL`) 166 pasaron y 5 omitidas |
+| Backend, pytest | Con la copia local de campo (`CAMPO_TEST_DATABASE_URL`) 170 pasaron y 5 omitidas; sin ella se omiten las pruebas de integración |
 | Backend, ruff | 1 error que ya existía (línea larga en `tests/test_traceability.py`) |
-| Frontend, vitest | 74 pasaron |
+| Frontend, vitest | 76 pasaron |
 | Frontend, tsc y eslint | Sin errores |
 
 La migración `20261128_0010` (cuyes propios de administración) **no se ha aplicado a ninguna base de datos**.
@@ -38,7 +38,8 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | Logística (despachos y recepciones de leche) | Lee de campo (`.../logistics.py`) |
 | **Inventario de cuyes** | Lee de campo (`.../cuyes_inventory.py`, vistas `02_admin_read_cuyes_inventario.sql`): existencias por poza y lote y Kardex, solo consulta |
 | **Ventas de cuyes** (pantalla Solicitudes) | Lee de campo (`.../cuyes_sales.py`, vistas `03_admin_read_cuyes_ventas.sql`): órdenes, reserva, pago, despacho y entrega, solo consulta |
-| Producción y Logística de **cuyes** | Flujo local congelado (D-33). Falta leer de campo: conteos físicos |
+| **Conteos físicos de cuyes** (pestaña de Inventario) | Lee de campo (`.../cuyes_counts.py`, vistas `04_admin_read_cuyes_conteos.sql`), solo consulta |
+| Producción y Logística de **cuyes** | Flujo local congelado (D-33) |
 | Incidencias | Propia de administración. Falta abrirlas desde la diferencia de recepción: depende de D-18 (campo) |
 | Trazabilidad | Pendiente: reconstruir con conformidades y correcciones de campo y las tres vistas (D-26) |
 | IA | 3 operaciones con Gemini. El trabajo de IA profunda continúa en otra sesión |
@@ -61,11 +62,14 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | Adaptador de producción de leche y vistas `admin_read` | `3b62b59` |
 | Adaptador de despachos y recepciones | `eb9012f` |
 | Inventario de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | `59f7716` |
-| Ventas de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | ver el último commit de la rama |
+| Ventas de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | `24318a5` |
+| Conteos físicos de cuyes desde campo, y verificación del esquema real contra GitHub | ver el último commit de la rama |
 
 ## Siguientes pasos (en orden)
 
-1. **Cuyes, paso 3: conteos físicos** con sus diferencias, y decidir si abren incidencias (P-11).
+1. **Acciones de ADMIN por la API de campo** (P-12): crear venta, registrar pago, asignar conductor, cancelar, revisar
+   conteos; el PIN y los comprobantes al final. Se construye contra la copia local; la prueba de punta a punta necesita que
+   la API de campo esté alcanzable.
 2. **Trazabilidad** con los datos de campo y las tres vistas (D-26, D-30).
 3. **Incidencias desde la diferencia** de recepción, cuando campo permita una cantidad recibida distinta (D-18).
 4. **Reportes** reutilizando las métricas y PDF de campo (D-21), y después **Inicio** con datos reales (D-25).
@@ -73,10 +77,10 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 
 ## Lo que depende de tu compañero (campo)
 
-- Seguir `guia-campo-despliegue-supabase.md` (publicar la base, ejecutar los SQL y responder sus 6 puntos de entorno).
+- Seguir `guia-campo-despliegue-supabase.md` (publicar la base, ejecutar los 4 SQL y responder los puntos de entorno que le quedan; el esquema ya está verificado).
 
 - Crear el esquema `admin_read` con las vistas de `backend/sql/campo/` (`01_...leche.sql` y después
-  `02_...cuyes_inventario.sql` y `03_...cuyes_ventas.sql`) y el usuario de solo lectura en Supabase. Antes debe publicar sus tablas.
+  `02_...cuyes_inventario.sql`, `03_...cuyes_ventas.sql` y `04_...cuyes_conteos.sql`) y el usuario de solo lectura en Supabase. Antes debe publicar sus tablas.
 - Opcional: un volcado solo del esquema de su base local (`pg_dump --schema-only`) para confirmar que coincide con GitHub.
 - Permitir que la recepción de leche registre una cantidad recibida distinta (D-18).
 - Publicar la base en Supabase. Hasta entonces todo se prueba contra una copia local de su esquema.

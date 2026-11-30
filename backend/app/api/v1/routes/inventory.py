@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import require_roles
 from app.core.config import Settings, get_settings
 from app.db.session import get_session
+from app.integration.campo import cuyes_counts as campo_counts
 from app.integration.campo import cuyes_inventory as campo_cuyes
+from app.integration.campo.cuyes_counts import CuyCountRead
 from app.integration.campo.cuyes_inventory import CuyBalanceRead, CuyKardexRead
 from app.integration.campo.db import get_campo_session_if_enabled
 from app.modules.identity.models import User
@@ -60,6 +62,18 @@ def list_campo_balances(
     campo_session: Session | None = Depends(get_campo_session_if_enabled),
 ) -> list[CuyBalanceRead]:
     return campo_cuyes.list_cuy_balances(_require_campo(campo_session), center_code)
+
+
+@router.get("/cuyes/conteos", response_model=list[CuyCountRead])
+def list_campo_counts(
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    center_code: str | None = Query(default=None, max_length=50),
+    only_differences: bool = Query(default=False),
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> list[CuyCountRead]:
+    return campo_counts.list_cuy_counts(
+        _require_campo(campo_session), center_code, only_differences
+    )
 
 
 @router.get("/cuyes/kardex", response_model=list[CuyKardexRead])

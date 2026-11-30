@@ -2,6 +2,7 @@ import { apiFetch } from '@/services/http'
 
 import type {
   CuyBalanceApi,
+  CuyCountApi,
   CuyKardexApi,
   InventoryDataSource,
 } from '../types/cuyes-campo.types'
@@ -18,6 +19,14 @@ export function fetchInventorySource() {
 
 export function fetchCuyBalances(centerCode?: string) {
   return apiFetch<CuyBalanceApi[]>(`/inventory/cuyes/saldos${centerQuery(centerCode)}`)
+}
+
+export function fetchCuyCounts(centerCode?: string, onlyDifferences = false) {
+  const params = new URLSearchParams()
+  if (centerCode) params.set('center_code', centerCode)
+  if (onlyDifferences) params.set('only_differences', 'true')
+  const query = params.toString()
+  return apiFetch<CuyCountApi[]>(`/inventory/cuyes/conteos${query ? `?${query}` : ''}`)
 }
 
 export function fetchCuyKardex(centerCode?: string) {

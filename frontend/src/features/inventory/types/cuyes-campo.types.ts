@@ -14,6 +14,33 @@ export type CuyCategory = (typeof cuyCategories)[number]
 export type CuyQuality = (typeof cuyQualities)[number]
 export type CuyPurpose = (typeof cuyPurposes)[number]
 
+export type CuyCountState = 'PENDIENTE' | 'APLICADO' | 'RECHAZADO'
+
+export type CuyCountApi = {
+  id: string
+  count_id: string
+  center: CuyCenterApi
+  count_date: string
+  registered_at: string
+  state: CuyCountState
+  opening: boolean
+  reason: string
+  shed_code: string
+  pen_id: string
+  pen_code: string
+  pen_purpose: CuyPurpose
+  lot_id: string
+  lot_provenance: string
+  category: CuyCategory
+  quality: CuyQuality
+  expected: number
+  observed: number
+  difference: number
+  author_name: string
+  reviewed_by_name: string | null
+  reviewed_at: string | null
+}
+
 export type InventoryDataSource = 'local' | 'campo'
 
 export type CuyCenterApi = {

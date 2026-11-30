@@ -87,12 +87,18 @@ python manage.py bootstrap_admin --username <usuario> --name "<Nombre>"
 Esto crea tablas, *triggers* y el primer ADMIN, sin copiar datos de prueba. Haz la migración **una sola vez**, desde un
 único proceso (tu documento B40 ya lo pide así).
 
-**B. Restaurar tu base local completa** (solo si quieres conservar los datos actuales):
+**B. Restaurar tu base local completa** (solo si quieres conservar los datos actuales; tu inspección muestra unas 2 600 filas):
 
 ```
 pg_dump --no-owner --no-privileges -Fc -d <tu_base_local> -f campo.dump
 pg_restore --no-owner --no-privileges -d "<DATABASE_URL de Supabase>" campo.dump
 ```
+
+**Cuidado con las versiones:** tu volcado indica que tu base local es **PostgreSQL 18**. Supabase puede ofrecer una
+versión menor (revisa la del proyecto en el panel). Un archivo `pg_dump` de la 18 puede no restaurarse en una versión
+menor. Si pasa, usa el camino A y, si necesitas los datos, un volcado solo de datos
+(`pg_dump --data-only --inserts`) o crea el proyecto con la versión más alta disponible. La extensión `btree_gist` que
+usa tu esquema está disponible en Supabase; las migraciones la crean.
 
 Después de B, ejecuta igualmente `python manage.py migrate` para confirmar que no falta nada.
 
@@ -104,11 +110,13 @@ En el editor SQL de Supabase, o con `psql`, ejecuta **en este orden** (cada uno 
 | 1 | `01_admin_read_leche.sql` | Esquema `admin_read`, vistas de leche y el rol `sitrack_admin_ro` |
 | 2 | `02_admin_read_cuyes_inventario.sql` | Saldos y Kardex de cuyes |
 | 3 | `03_admin_read_cuyes_ventas.sql` | Órdenes de venta y sus líneas |
+| 4 | `04_admin_read_cuyes_conteos.sql` | Conteos físicos con su diferencia |
 
 ```
 psql "<DATABASE_URL de Supabase>" -v ON_ERROR_STOP=1 -f 01_admin_read_leche.sql
 psql "<DATABASE_URL de Supabase>" -v ON_ERROR_STOP=1 -f 02_admin_read_cuyes_inventario.sql
 psql "<DATABASE_URL de Supabase>" -v ON_ERROR_STOP=1 -f 03_admin_read_cuyes_ventas.sql
+psql "<DATABASE_URL de Supabase>" -v ON_ERROR_STOP=1 -f 04_admin_read_cuyes_conteos.sql
 ```
 
 `ON_ERROR_STOP=1` hace que se detenga en el primer error. Los archivos se pueden volver a ejecutar sin daño
@@ -136,6 +144,7 @@ select count(*) from admin_read.v_centros;            -- deben salir Kotosh y Ca
 select code, name from admin_read.v_centros;           -- nos importan los CÓDIGOS (ver pregunta 1)
 select count(*) from admin_read.v_cuyes_saldos;
 select count(*) from admin_read.v_cuyes_ventas;
+select count(*) from admin_read.v_cuyes_conteos;
 select * from public.accounts_user limit 1;            -- debe FALLAR con "permission denied"
 ```
 
@@ -185,9 +194,9 @@ el código. Contesta cada punto, aunque sea con una línea.
 
 1. **Códigos de los centros en tu base.** Resultado de `select code, name, kind from catalog_location;`. Tu comando de
    demostración usa `0001` y `0002`; nosotros probamos con `KOTOSH` y `CANCHAN` y nuestro filtro compara el código.
-2. **¿Subiste a GitHub todo lo que tienes?** Confirma que la rama `main` contiene todas tus migraciones y cambios. Si tienes
-   algo sin subir, súbelo o avísanos. Opcional: `pg_dump --schema-only --no-owner -d <tu_base> -f esquema_campo.sql` para
-   comparar estructuras.
+2. **~~¿Subiste a GitHub todo lo que tienes?~~ Ya verificado (2026-11-30).** Comparamos el esquema de tu base local (el
+   archivo `sitrap_schema.sql` que enviaste) con las migraciones de GitHub `main`: **coinciden exactamente** (75 tablas,
+   mismas columnas, tipos y disparadores). Solo avísanos si cambias tablas desde ahora.
 3. **¿Tu base local tiene datos personales reales** (clientes, teléfonos)? Si sí, usa el camino A del paso 4.
 4. **Dónde correrá tu backend** (Azure, Railway, Render, un VPS) y su **URL pública con HTTPS**.
 5. **Dónde guardarás el directorio privado de comprobantes** (`CUY_SALES_PRIVATE_ROOT`) y si tiene respaldo.
@@ -213,7 +222,7 @@ punta.
 - [ ] `DATABASE_URL` de tu backend apunta a la conexión **directa** o *session pooler*
 - [ ] `python manage.py migrate` ejecutado una sola vez
 - [ ] Primer ADMIN creado con `bootstrap_admin`
-- [ ] Ejecutados `01`, `02` y `03` en ese orden
+- [ ] Ejecutados `01`, `02`, `03` y `04` en ese orden
 - [ ] `sitrack_admin_ro` con contraseña y permisos de solo lectura
 - [ ] La consulta a `public.accounts_user` como `sitrack_admin_ro` **falla**
 - [ ] Respuestas a los 6 puntos de la sección 5 enviadas

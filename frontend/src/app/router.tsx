@@ -24,6 +24,7 @@ export const router = createBrowserRouter([
           { path: 'produccion/:productionId', lazy: lazyPage(async () => (await import('@/features/production/pages/ProductionDetailPage')).ProductionDetailPage) },
           { path: 'inventario', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryExistenceRoute')).InventoryExistenceRoute) },
           { path: 'inventario/existencias/:existenceId', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryExistenceDetailPage')).InventoryExistenceDetailPage) },
+          { path: 'inventario/conteos', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryCountsRoute')).InventoryCountsRoute) },
           { path: 'inventario/movimientos', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryMovementRoute')).InventoryMovementRoute) },
           { path: 'inventario/movimientos/:movementId', lazy: lazyPage(async () => (await import('@/features/inventory/pages/InventoryMovementDetailPage')).InventoryMovementDetailPage) },
           { path: 'solicitudes', lazy: lazyPage(async () => (await import('@/features/requests/pages/RequestListRoute')).RequestListRoute) },

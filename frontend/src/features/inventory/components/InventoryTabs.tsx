@@ -1,17 +1,24 @@
-import { ArrowLeftRight, Boxes } from 'lucide-react'
+import { ArrowLeftRight, Boxes, ClipboardCheck } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 import { cn } from '@/utils/cn'
+
+import { useInventorySource } from '../queries/inventory.queries'
 
 const tabs = [
   { label: 'Existencias', path: '/inventario', icon: Boxes },
   { label: 'Movimientos', path: '/inventario/movimientos', icon: ArrowLeftRight },
 ]
 
+const countsTab = { label: 'Conteos', path: '/inventario/conteos', icon: ClipboardCheck }
+
 export function InventoryTabs() {
+  const sourceQuery = useInventorySource()
+  const visibleTabs = sourceQuery.data?.data_source === 'campo' ? [...tabs, countsTab] : tabs
+
   return (
     <nav className="flex items-center gap-8 border-b border-border-subtle px-1" aria-label="Secciones de inventario">
-      {tabs.map(({ label, path, icon: Icon }) => (
+      {visibleTabs.map(({ label, path, icon: Icon }) => (
         <NavLink
           key={path}
           to={path}

@@ -21,6 +21,18 @@ export const cuyPurposeLabels: Record<CuyPurpose, string> = {
   ENFERMERIA: 'Enfermería',
 }
 
+export const cuyCountStateLabels = {
+  PENDIENTE: 'Pendiente de revisión',
+  APLICADO: 'Aplicado',
+  RECHAZADO: 'Rechazado',
+} as const
+
+export const cuyCountStateTones = {
+  PENDIENTE: 'border-amber-200 bg-amber-50 text-amber-700',
+  APLICADO: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  RECHAZADO: 'border-red-200 bg-red-50 text-red-700',
+} as const
+
 export function totalByCategory(balances: CuyBalanceApi[]): Record<CuyCategory, number> {
   const totals: Record<CuyCategory, number> = { MACHO: 0, HEMBRA: 0, LACTANTE: 0 }
   balances.forEach((balance) => {
