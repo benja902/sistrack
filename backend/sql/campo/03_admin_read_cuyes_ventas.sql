@@ -44,7 +44,8 @@ select
     (select min(d.registered_at) from cuyes_saledelivery d
       where d.order_id = o.id and d.stage = 'LLEGADA_PUNTO')    as arrived_at,
     (select min(d.registered_at) from cuyes_saledelivery d
-      where d.order_id = o.id and d.stage = 'ENTREGA_CLIENTE')  as delivered_at
+      where d.order_id = o.id and d.stage = 'ENTREGA_CLIENTE')  as delivered_at,
+    o.version
 from cuyes_saleorder o
 join catalog_location c   on c.id = o.center_id
 join accounts_user manager on manager.id = o.manager_id
@@ -92,3 +93,13 @@ create or replace view admin_read.v_cuyes_puntos_venta as
 select c.id, c.code, c.name
 from catalog_location c
 where c.kind = 'PUNTO_VENTA' and c.active;
+
+-- Conductores que campo acepta para un centro: cuentas activas con el rol TRANSPORTE vigente en él
+-- (la misma condición que exige la acción de asignar conductor).
+create or replace view admin_read.v_cuyes_conductores as
+select u.id, u.name, c.id as center_id, c.code as center_code
+from accounts_roleassignment a
+join accounts_user u    on u.id = a.user_id and u.is_active
+join catalog_location c on c.id = a.location_id and c.active
+where a.role_id = 'TRANSPORTE' and a.scope = 'UBICACION'
+  and a.starts_at <= now() and (a.ends_at is null or a.ends_at > now());

@@ -47,6 +47,7 @@ const sale: CuySaleApi = {
   picked_up_at: null,
   arrived_at: null,
   delivered_at: null,
+  version: 4,
 }
 const detail: CuySaleDetailApi = {
   ...sale,
@@ -70,6 +71,8 @@ const saleOptions = {
   points: [{ id: 'point-1', code: 'P1', name: 'Punto de venta Huánuco' }],
 }
 
+const drivers = [{ id: 'driver-1', name: 'Carlos Conductor' }]
+
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
 }
@@ -80,6 +83,10 @@ function installApiMock(dataSource: 'campo' | 'local') {
     if (url.endsWith('/auth/me')) return jsonResponse(authenticatedUser)
     if (url.endsWith('/inventory/source')) return jsonResponse({ data_source: dataSource })
     if (url.endsWith('/requests/cuyes/ventas/opciones')) return jsonResponse(saleOptions)
+    if (url.endsWith(`/${saleId}/conductores`)) return jsonResponse(drivers)
+    if (url.endsWith(`/${saleId}/conductor`) || url.endsWith(`/${saleId}/cancelar`)) {
+      return init?.method === 'POST' ? jsonResponse(detail) : jsonResponse({ detail: 'x' }, 405)
+    }
     if (url.endsWith('/requests/cuyes/ventas') && init?.method === 'POST') {
       return jsonResponse(detail, 201)
     }
@@ -133,7 +140,7 @@ describe('Ventas de cuyes con datos de campo', () => {
     expect(screen.getByRole('link', { name: /nueva venta/i })).toBeInTheDocument()
   })
 
-  it('muestra reserva, pago y entrega pendiente en el detalle, sin acciones de escritura', async () => {
+  it('muestra reserva, pago y entrega pendiente en el detalle, sin acciones de otros roles', async () => {
     installApiMock('campo')
     renderRoute(`/solicitudes/${saleId}`)
 
@@ -177,6 +184,75 @@ describe('Ventas de cuyes con datos de campo', () => {
         items: [{ category: 'HEMBRA', quality: 'A', units: 8, unit_price: '38.00' }],
       })
     })
+  })
+
+  it('asigna conductor enviando la versión que se está viendo', async () => {
+    installApiMock('campo')
+    renderRoute(`/solicitudes/${saleId}`)
+
+    expect(await screen.findByRole('heading', { name: 'VTA-DEMO-003' })).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Carlos Conductor' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Conductor' }), { target: { value: 'driver-1' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Motivo de la asignación' }), { target: { value: 'Ruta de la mañana' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar conductor' }))
+
+    await waitFor(() => {
+      const post = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/conductor'))
+      expect(post).toBeDefined()
+      expect(JSON.parse(String(post![1]!.body))).toEqual({
+        driver_id: 'driver-1',
+        reason: 'Ruta de la mañana',
+        expected_version: 4,
+      })
+    })
+  })
+
+  it('cancelar una venta pagada exige explicar qué se hará con el pago', async () => {
+    installApiMock('campo')
+    renderRoute(`/solicitudes/${saleId}`)
+
+    expect(await screen.findByRole('heading', { name: 'VTA-DEMO-003' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar venta' }))
+    expect(screen.getByRole('textbox', { name: 'Tratamiento del pago' })).toBeRequired()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Motivo de la cancelación' }), { target: { value: 'Cliente desistió' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tratamiento del pago' }), { target: { value: 'Devolución por Yape' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }))
+
+    await waitFor(() => {
+      const post = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/cancelar'))
+      expect(post).toBeDefined()
+      expect(JSON.parse(String(post![1]!.body))).toEqual({
+        reason: 'Cliente desistió',
+        payment_treatment: 'Devolución por Yape',
+        expected_version: 4,
+      })
+    })
+  })
+
+  it('una venta sin pago se cancela sin pedir tratamiento y una entregada no ofrece acciones', async () => {
+    installApiMock('campo')
+    const unpaid = { ...detail, state: 'SOLICITADO' as const, paid_amount: null, mode: 'DIRECTO' as const }
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
+      String(input).endsWith(`/ventas/${saleId}`) ? jsonResponse(unpaid) : base(input, init)
+    )))
+    const { unmount } = renderRoute(`/solicitudes/${saleId}`)
+
+    expect(await screen.findByRole('heading', { name: 'VTA-DEMO-003' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Asignar conductor' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar venta' }))
+    expect(screen.queryByRole('textbox', { name: 'Tratamiento del pago' })).not.toBeInTheDocument()
+    unmount()
+
+    const delivered = { ...detail, state: 'ENTREGADO' as const }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
+      String(input).endsWith(`/ventas/${saleId}`) ? jsonResponse(delivered) : base(input, init)
+    )))
+    renderRoute(`/solicitudes/${saleId}`)
+
+    expect(await screen.findByRole('heading', { name: 'VTA-DEMO-003' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar venta' })).not.toBeInTheDocument()
   })
 
   it('no ofrece punto de venta en el recojo directo y no envía punto', async () => {

@@ -5,16 +5,19 @@ import { inventoryQueryKeys } from '@/features/inventory/queries/inventory.queri
 import {
   authorizeGuineaPigRequest,
   confirmGuineaPigRequest,
+  assignCuySaleDriver,
+  cancelCuySale,
   createCuySale,
   createGuineaPigRequest,
   fetchCuySale,
+  fetchCuySaleDrivers,
   fetchCuySaleOptions,
   fetchCuySales,
   fetchGuineaPigRequest,
   fetchGuineaPigRequests,
   registerGuineaPigRequestPayment,
 } from '../api/requests.api'
-import type { CuySaleCreate } from '../types/cuyes-sales.types'
+import type { CuySaleCancel, CuySaleCreate, CuySaleDriverAssign } from '../types/cuyes-sales.types'
 import type { GuineaPigRequestCreate, RequestStatus } from '../types/request.types'
 
 export const requestQueryKeys = {
@@ -102,6 +105,30 @@ export function useCreateCuySale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CuySaleCreate) => createCuySale(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: requestQueryKeys.all }),
+  })
+}
+
+export function useCuySaleDrivers(saleId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...requestQueryKeys.all, 'cuy-sale-drivers', saleId],
+    queryFn: () => fetchCuySaleDrivers(saleId),
+    enabled: enabled && Boolean(saleId),
+  })
+}
+
+export function useAssignCuySaleDriver(saleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CuySaleDriverAssign) => assignCuySaleDriver(saleId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: requestQueryKeys.all }),
+  })
+}
+
+export function useCancelCuySale(saleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CuySaleCancel) => cancelCuySale(saleId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: requestQueryKeys.all }),
   })
 }

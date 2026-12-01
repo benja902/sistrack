@@ -15,7 +15,13 @@ from app.integration.campo.api_client import (
     get_campo_api_client,
 )
 from app.integration.campo.cuyes_sales import CuySaleDetailRead, CuySaleRead
-from app.integration.campo.cuyes_sales_commands import CuySaleCreate, CuySaleOptions
+from app.integration.campo.cuyes_sales_commands import (
+    CuyDriverOption,
+    CuySaleCancel,
+    CuySaleCreate,
+    CuySaleDriverAssign,
+    CuySaleOptions,
+)
 from app.integration.campo.db import get_campo_session_if_enabled, reject_writes_with_campo
 from app.modules.identity.models import User
 from app.modules.requests.schemas import (
@@ -213,6 +219,54 @@ def create_campo_sale(
             detail="Campo registró la venta pero todavía no se puede consultar.",
         )
     return sale
+
+
+def _sale_after_action(session: Session, sale_id: UUID) -> CuySaleDetailRead:
+    sale = campo_sales.get_cuy_sale(session, sale_id)
+    if sale is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Venta no encontrada.")
+    return sale
+
+
+@campo_router.get("/{sale_id}/conductores", response_model=list[CuyDriverOption])
+def list_campo_sale_drivers(
+    sale_id: UUID,
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+) -> list[CuyDriverOption]:
+    return campo_sales_commands.list_drivers_for_sale(_require_campo(campo_session), sale_id)
+
+
+@campo_router.post("/{sale_id}/conductor", response_model=CuySaleDetailRead)
+def assign_campo_sale_driver(
+    sale_id: UUID,
+    payload: CuySaleDriverAssign,
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+    client: CampoApiClient = Depends(get_api_client),
+) -> CuySaleDetailRead:
+    session = _require_campo(campo_session)
+    try:
+        campo_sales_commands.assign_driver(client, sale_id, payload)
+    except CampoApiError as error:
+        raise _campo_http_error(error) from error
+    return _sale_after_action(session, sale_id)
+
+
+@campo_router.post("/{sale_id}/cancelar", response_model=CuySaleDetailRead)
+def cancel_campo_sale(
+    sale_id: UUID,
+    payload: CuySaleCancel,
+    _current_user: Annotated[User, Depends(require_admin_user)],
+    campo_session: Session | None = Depends(get_campo_session_if_enabled),
+    client: CampoApiClient = Depends(get_api_client),
+) -> CuySaleDetailRead:
+    session = _require_campo(campo_session)
+    try:
+        campo_sales_commands.cancel_sale(client, sale_id, payload)
+    except CampoApiError as error:
+        raise _campo_http_error(error) from error
+    return _sale_after_action(session, sale_id)
 
 
 @campo_router.get("/{sale_id}", response_model=CuySaleDetailRead)

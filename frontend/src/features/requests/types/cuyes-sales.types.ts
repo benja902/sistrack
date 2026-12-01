@@ -58,6 +58,7 @@ export type CuySaleApi = {
   picked_up_at: string | null
   arrived_at: string | null
   delivered_at: string | null
+  version: number
 }
 
 export type CuySaleDetailApi = CuySaleApi & { lines: CuySaleLineApi[] }
@@ -86,4 +87,18 @@ export type CuySaleCreate = {
   currency: 'PEN' | 'USD'
   reason: string
   items: CuySaleItemCreate[]
+}
+
+export type CuyDriverOption = { id: string; name: string }
+
+export type CuySaleDriverAssign = {
+  driver_id: string
+  reason: string
+  expected_version: number
+}
+
+export type CuySaleCancel = {
+  reason: string
+  payment_treatment: string
+  expected_version: number
 }

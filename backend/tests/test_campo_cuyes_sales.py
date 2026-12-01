@@ -50,6 +50,7 @@ def sale_row(**overrides) -> dict:
         "picked_up_at": None,
         "arrived_at": None,
         "delivered_at": None,
+        "version": 3,
     }
     data.update(overrides)
     return data

@@ -74,6 +74,7 @@ class CuySaleRead(BaseModel):
     picked_up_at: datetime | None
     arrived_at: datetime | None
     delivered_at: datetime | None
+    version: int
 
 
 class CuySaleDetailRead(CuySaleRead):
@@ -84,7 +85,7 @@ _SALE_COLUMNS = """
     id, code, state, mode, center_id, center_code, center_name, point_name, client_name,
     manager_name, driver_name, currency, total, approved_total, financial_hold, shortage,
     animal_count, created_at, updated_at, reservation_state, reservation_expires_at, paid_amount,
-    payment_method, paid_at, dispatched_at, picked_up_at, arrived_at, delivered_at
+    payment_method, paid_at, dispatched_at, picked_up_at, arrived_at, delivered_at, version
 """
 
 _LIST_SQL = text(

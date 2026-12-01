@@ -427,3 +427,223 @@ def test_real_field_api_creates_a_sale_that_the_views_show() -> None:
     finally:
         client.close()
         engine.dispose()
+
+
+# --- Asignar conductor y cancelar -------------------------------------------------------------
+
+SALE = uuid.UUID("44444444-4444-4444-4444-444444444444")
+DRIVER = uuid.UUID("55555555-5555-5555-5555-555555555555")
+
+
+def test_driver_and_cancel_commands_carry_the_expected_version() -> None:
+    fake = FakeCampo()
+    client = make_client(fake)
+
+    commands.assign_driver(
+        client,
+        SALE,
+        commands.CuySaleDriverAssign(driver_id=DRIVER, reason="Ruta del día", expected_version=4),
+    )
+    commands.cancel_sale(
+        client,
+        SALE,
+        commands.CuySaleCancel(
+            reason="Cliente desistió", payment_treatment="Devolver por Yape", expected_version=5
+        ),
+    )
+    commands.cancel_sale(
+        client, SALE, commands.CuySaleCancel(reason="Sin pago aún", expected_version=1)
+    )
+
+    sent = [json.loads(r.content) for r in fake.requests if r.url.path.endswith("/commands")]
+    assert [(c["type"], c["expected_version"]) for c in sent] == [
+        ("SALE_DRIVER", 4),
+        ("SALE_CANCEL", 5),
+        ("SALE_CANCEL", 1),
+    ]
+    assert sent[0]["payload"] == {"driver_id": str(DRIVER), "reason": "Ruta del día"}
+    assert sent[1]["payload"] == {
+        "reason": "Cliente desistió",
+        "payment_treatment": "Devolver por Yape",
+    }
+    assert sent[2]["payload"] == {"reason": "Sin pago aún"}  # sin tratamiento no se envía vacío
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: commands.CuySaleCancel(reason="ok", expected_version=0),
+        lambda: commands.CuySaleCancel(reason="  ", expected_version=1),
+        lambda: commands.CuySaleDriverAssign(driver_id=DRIVER, reason="x", expected_version=1),
+    ],
+)
+def test_invalid_driver_or_cancel_requests_are_rejected_before_calling_field(build) -> None:
+    with pytest.raises(ValidationError):
+        build()
+
+
+def action_route(path, body, api_client, monkeypatch, sale=None):
+    monkeypatch.setattr(
+        "app.api.v1.routes.requests.campo_sales.get_cuy_sale", lambda session, sale_id: sale
+    )
+    return TestClient(build_app(api_client, MagicMock(spec=Session))).post(
+        f"/api/v1/requests/cuyes/ventas/{SALE}/{path}", json=body
+    )
+
+
+def test_action_routes_send_the_command_and_map_a_version_conflict_to_409(monkeypatch) -> None:
+    client = MagicMock(spec=CampoApiClient)
+    client.send_command.side_effect = CampoApiError(
+        409, "VERSION_CONFLICT", "La orden cambió. Actualice y revise los datos antes de confirmar."
+    )
+    driver_body = {"driver_id": str(DRIVER), "reason": "Ruta", "expected_version": 2}
+
+    driver = action_route("conductor", driver_body, client, monkeypatch)
+    cancel = action_route(
+        "cancelar", {"reason": "Desistió", "expected_version": 2}, client, monkeypatch
+    )
+
+    assert driver.status_code == cancel.status_code == 409
+    assert "La orden cambió" in driver.json()["detail"]
+    assert client.send_command.call_args.kwargs["expected_version"] == 2
+
+
+def test_action_routes_answer_404_when_the_sale_cannot_be_read_back(monkeypatch) -> None:
+    client = MagicMock(spec=CampoApiClient)
+
+    response = action_route(
+        "cancelar", {"reason": "Desistió", "expected_version": 1}, client, monkeypatch
+    )
+
+    assert response.status_code == 404
+    assert client.send_command.call_count == 1  # campo ya ejecutó; solo falla la lectura
+
+
+def test_action_routes_reject_an_invalid_body_without_calling_field(monkeypatch) -> None:
+    client = MagicMock(spec=CampoApiClient)
+
+    response = action_route("cancelar", {"reason": "Desistió"}, client, monkeypatch)
+
+    assert response.status_code == 422
+    client.send_command.assert_not_called()
+
+
+def test_driver_options_route_lists_the_drivers_of_the_sale_center() -> None:
+    session = MagicMock(spec=Session)
+    result = MagicMock()
+    result.mappings.return_value.all.return_value = [{"id": DRIVER, "name": "Carlos Conductor"}]
+    session.execute.return_value = result
+
+    response = TestClient(build_app(MagicMock(), session)).get(
+        f"/api/v1/requests/cuyes/ventas/{SALE}/conductores"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [{"id": str(DRIVER), "name": "Carlos Conductor"}]
+
+
+@pytest.mark.skipif(
+    not (
+        os.getenv("CAMPO_API_TEST_URL")
+        and os.getenv("CAMPO_API_TEST_PASSWORD")
+        and os.getenv("CAMPO_TEST_DATABASE_URL")
+    ),
+    reason="Prueba contra el Django real de campo: defina CAMPO_API_TEST_URL, "
+    "CAMPO_API_TEST_PASSWORD y CAMPO_TEST_DATABASE_URL (ver docs/integracion-campo.md).",
+)
+def test_real_field_api_cancels_and_assigns_a_driver() -> None:
+    from sqlalchemy import create_engine
+
+    from app.integration.campo import cuyes_sales as campo_sales
+
+    client = CampoApiClient(
+        os.environ["CAMPO_API_TEST_URL"],
+        os.getenv("CAMPO_API_TEST_USERNAME", "admin_sitrack"),
+        os.environ["CAMPO_API_TEST_PASSWORD"],
+        DEVICE,
+    )
+    engine = create_engine(os.environ["CAMPO_TEST_DATABASE_URL"])
+    try:
+        with Session(engine) as session:
+            options = commands.get_sale_options(session)
+            center = next(c for c in options.centers if c.code == "KOTOSH")
+            fresh = commands.create_sale(
+                client,
+                commands.CuySaleCreate(
+                    center_id=center.id,
+                    mode="DIRECTO",
+                    client_name="Cliente a cancelar",
+                    reason="Venta que se cancelará",
+                    items=[
+                        commands.CuySaleItemCreate(
+                            category="HEMBRA", quality="B", units=1, unit_price=Decimal("20")
+                        )
+                    ],
+                ),
+            )
+            created = campo_sales.get_cuy_sale(session, fresh)
+            sales = {s.code: s for s in campo_sales.list_cuy_sales(session, "KOTOSH")}
+            demo = sales["VTA-DEMO-003"]
+            direct = sales["VTA-DEMO-004"]
+            drivers = commands.list_drivers_for_sale(session, demo.id)
+        assert created is not None and created.version == 1
+        assert [d.name for d in drivers] == ["Carlos Conductor"]
+
+        # Una versión vieja se rechaza: protege de cancelar algo que ya cambió.
+        with pytest.raises(CampoApiError) as stale:
+            commands.cancel_sale(
+                client, fresh, commands.CuySaleCancel(reason="Versión vieja", expected_version=99)
+            )
+        assert stale.value.code == "VERSION_CONFLICT"
+
+        commands.cancel_sale(
+            client, fresh, commands.CuySaleCancel(reason="Cliente desistió", expected_version=1)
+        )
+        with Session(engine) as session:
+            cancelled = campo_sales.get_cuy_sale(session, fresh)
+        assert cancelled is not None
+        assert cancelled.state == "CANCELADO" and cancelled.version == 2
+
+        # Una venta ya cancelada no se vuelve a cancelar.
+        with pytest.raises(CampoApiError):
+            commands.cancel_sale(
+                client, fresh, commands.CuySaleCancel(reason="Otra vez", expected_version=2)
+            )
+
+        # Una venta pagada exige resolver el pago: sin tratamiento, campo la rechaza y nada cambia.
+        with pytest.raises(CampoApiError) as unpaid:
+            commands.cancel_sale(
+                client,
+                demo.id,
+                commands.CuySaleCancel(reason="Sin tratamiento", expected_version=demo.version),
+            )
+        assert unpaid.value.code == "PAYMENT_RESOLUTION_REQUIRED"
+
+        # Asignar conductor a una venta pagada en punto de venta.
+        commands.assign_driver(
+            client,
+            demo.id,
+            commands.CuySaleDriverAssign(
+                driver_id=drivers[0].id, reason="Ruta de la mañana", expected_version=demo.version
+            ),
+        )
+        with Session(engine) as session:
+            assigned = campo_sales.get_cuy_sale(session, demo.id)
+        assert assigned is not None
+        assert assigned.driver_name == "Carlos Conductor"
+        assert assigned.state == "PAGADO" and assigned.version > demo.version
+
+        # A una venta de recojo directo no se le asigna conductor.
+        with pytest.raises(CampoApiError):
+            commands.assign_driver(
+                client,
+                direct.id,
+                commands.CuySaleDriverAssign(
+                    driver_id=drivers[0].id,
+                    reason="No corresponde",
+                    expected_version=direct.version,
+                ),
+            )
+    finally:
+        client.close()
+        engine.dispose()

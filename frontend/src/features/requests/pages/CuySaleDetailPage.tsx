@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { cuyCategoryLabels, cuyQualityLabels } from '@/features/inventory/data/cuyes-campo.labels'
 
+import { CuySaleActions } from '../components/CuySaleActions'
 import { CuySaleStateBadge } from '../components/CuySaleStateBadge'
 import { RequestState } from '../components/RequestState'
 import {
@@ -79,6 +80,8 @@ export function CuySaleDetailPage() {
           </table>
         </div>
       </section>
+
+      <CuySaleActions sale={sale} />
 
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-sm">

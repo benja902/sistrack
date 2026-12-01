@@ -1,9 +1,12 @@
 import { apiFetch } from '@/services/http'
 
 import type {
+  CuyDriverOption,
   CuySaleApi,
+  CuySaleCancel,
   CuySaleCreate,
   CuySaleDetailApi,
+  CuySaleDriverAssign,
   CuySaleOptions,
 } from '../types/cuyes-sales.types'
 import type { GuineaPigRequest, GuineaPigRequestCreate, RequestStatus } from '../types/request.types'
@@ -67,6 +70,26 @@ export function fetchCuySaleOptions() {
 
 export function createCuySale(payload: CuySaleCreate) {
   return apiFetch<CuySaleDetailApi>('/requests/cuyes/ventas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function fetchCuySaleDrivers(saleId: string) {
+  return apiFetch<CuyDriverOption[]>(`/requests/cuyes/ventas/${saleId}/conductores`)
+}
+
+export function assignCuySaleDriver(saleId: string, payload: CuySaleDriverAssign) {
+  return apiFetch<CuySaleDetailApi>(`/requests/cuyes/ventas/${saleId}/conductor`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function cancelCuySale(saleId: string, payload: CuySaleCancel) {
+  return apiFetch<CuySaleDetailApi>(`/requests/cuyes/ventas/${saleId}/cancelar`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

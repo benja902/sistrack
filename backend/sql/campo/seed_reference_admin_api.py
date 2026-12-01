@@ -40,5 +40,12 @@ RoleAssignment.objects.get_or_create(
     user=user, role_id="ADMIN", scope="GLOBAL",
     defaults={"starts_at": datetime.now(timezone.utc) - timedelta(days=1)},
 )
+# Conductor con rol TRANSPORTE vigente en Kotosh (el usuario lo crea seed_reference_ventas.py).
+driver = User.objects.filter(username="demo_conductor").first()
+if driver:
+    RoleAssignment.objects.get_or_create(
+        user=driver, role_id="TRANSPORTE", scope="UBICACION", location=Location.objects.get(code="KOTOSH"),
+        defaults={"starts_at": datetime.now(timezone.utc) - timedelta(days=1)},
+    )
 print("service account:", user.username, "| centers with cuyes:", CenterProduct.objects.filter(
     product=product, enabled=True).count())

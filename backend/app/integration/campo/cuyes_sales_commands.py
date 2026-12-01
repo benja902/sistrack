@@ -62,6 +62,37 @@ class CuySaleCreate(BaseModel):
         return self
 
 
+class CuySaleDriverAssign(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    driver_id: uuid.UUID
+    reason: str = Field(min_length=3, max_length=500)
+    expected_version: int = Field(ge=1)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, value: str) -> str:
+        return value.strip()
+
+
+class CuySaleCancel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=3, max_length=500)
+    payment_treatment: str = Field(default="", max_length=500)
+    expected_version: int = Field(ge=1)
+
+    @field_validator("reason", "payment_treatment")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        return value.strip()
+
+
+class CuyDriverOption(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
 class CuyLocationOption(BaseModel):
     id: uuid.UUID
     code: str
@@ -120,3 +151,45 @@ def create_sale(client: CampoApiClient, data: CuySaleCreate) -> uuid.UUID:
     sale_id = uuid.uuid4()
     client.send_command("SALE_CREATE", sale_id, build_create_payload(data))
     return sale_id
+
+
+_DRIVERS_SQL = text(
+    """
+    select d.id, d.name
+    from admin_read.v_cuyes_conductores d
+    join admin_read.v_cuyes_ventas v on v.center_id = d.center_id
+    where v.id = :sale_id
+    order by d.name
+    """
+)
+
+
+def list_drivers_for_sale(session: Session, sale_id: uuid.UUID) -> list[CuyDriverOption]:
+    rows = session.execute(_DRIVERS_SQL, {"sale_id": sale_id}).mappings().all()
+    return [CuyDriverOption.model_validate(dict(row)) for row in rows]
+
+
+def assign_driver(client: CampoApiClient, sale_id: uuid.UUID, data: CuySaleDriverAssign) -> None:
+    """Assigns the driver of a paid point-of-sale order.
+
+    Field checks the state, the mode and that the driver holds an active TRANSPORTE role in the
+    order's center, and notifies the driver.
+    """
+    client.send_command(
+        "SALE_DRIVER",
+        sale_id,
+        {"driver_id": str(data.driver_id), "reason": data.reason},
+        expected_version=data.expected_version,
+    )
+
+
+def cancel_sale(client: CampoApiClient, sale_id: uuid.UUID, data: CuySaleCancel) -> None:
+    """Cancels an order that has not left yet.
+
+    Field releases the reservation and, when the order was already paid, demands an explicit
+    treatment of that payment and records a financial review.
+    """
+    payload = {"reason": data.reason}
+    if data.payment_treatment:
+        payload["payment_treatment"] = data.payment_treatment
+    client.send_command("SALE_CANCEL", sale_id, payload, expected_version=data.expected_version)

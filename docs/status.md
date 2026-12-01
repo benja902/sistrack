@@ -23,9 +23,9 @@ ADMIN, trazabilidad e incidencias.
 
 | Comprobación | Resultado |
 | --- | --- |
-| Backend, pytest | 192 pasaron y 5 omitidas con la copia local de campo y su servidor Django (`CAMPO_TEST_DATABASE_URL`, `CAMPO_API_TEST_*`); sin ellos se omiten las pruebas de integración |
+| Backend, pytest | 201 pasaron y 5 omitidas con la copia local de campo y su servidor Django (`CAMPO_TEST_DATABASE_URL`, `CAMPO_API_TEST_*`); sin ellos se omiten las pruebas de integración |
 | Backend, ruff | 1 error que ya existía (línea larga en `tests/test_traceability.py`) |
-| Frontend, vitest | 78 pasaron |
+| Frontend, vitest | 81 pasaron |
 | Frontend, tsc y eslint | Sin errores |
 
 La migración `20261128_0010` (cuyes propios de administración) **no se ha aplicado a ninguna base de datos**.
@@ -37,7 +37,7 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | Producción de leche | Lee de campo (adaptador `app/integration/campo/milk.py`) con `DATA_SOURCE=campo` |
 | Logística (despachos y recepciones de leche) | Lee de campo (`.../logistics.py`) |
 | **Inventario de cuyes** | Lee de campo (`.../cuyes_inventory.py`, vistas `02_admin_read_cuyes_inventario.sql`): existencias por poza y lote y Kardex, solo consulta |
-| **Ventas de cuyes** (pantalla Solicitudes) | Lee de campo (`.../cuyes_sales.py`, vistas `03_admin_read_cuyes_ventas.sql`): órdenes, reserva, pago, despacho y entrega. **Nueva venta** se crea por la API de campo (`api_client.py`); el resto de acciones, pendientes |
+| **Ventas de cuyes** (pantalla Solicitudes) | Lee de campo (`.../cuyes_sales.py`, vistas `03_admin_read_cuyes_ventas.sql`): órdenes, reserva, pago, despacho y entrega. **Nueva venta, asignar conductor y cancelar** se hacen por la API de campo (`api_client.py`); faltan pago y PIN |
 | **Conteos físicos de cuyes** (pestaña de Inventario) | Lee de campo (`.../cuyes_counts.py`, vistas `04_admin_read_cuyes_conteos.sql`), solo consulta |
 | Producción y Logística de **cuyes** | Flujo local congelado (D-33) |
 | Incidencias | Propia de administración. Falta abrirlas desde la diferencia de recepción: depende de D-18 (campo) |
@@ -64,12 +64,13 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 | Inventario de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | `59f7716` |
 | Ventas de cuyes desde campo (vistas, adaptador, pantallas de consulta, siembra de prueba) | `24318a5` |
 | Conteos físicos de cuyes desde campo, y verificación del esquema real contra GitHub | `be737b9` |
-| Cliente de la API de campo y acción de ADMIN «crear venta», probada contra su Django real | ver el último commit de la rama |
+| Cliente de la API de campo y acción de ADMIN «crear venta», probada contra su Django real | `88acb4e` |
+| Acciones de ADMIN «asignar conductor» y «cancelar venta» | ver el último commit de la rama |
 
 ## Siguientes pasos (en orden)
 
-1. **Más acciones de ADMIN por la API de campo** (P-12; **crear venta ya está hecha**): asignar conductor, cancelar,
-   revisar conteos, registrar pago (necesita comprobante) y generar el PIN, en ese orden. Se construyen y prueban contra la
+1. **Más acciones de ADMIN por la API de campo** (P-12; **crear venta, asignar conductor y cancelar ya están hechas**):
+   revisar conteos, registrar pago (necesita subir el comprobante) y generar el PIN, en ese orden. Se construyen y prueban contra la
    copia local con el mismo cliente; en producción la API de campo debe estar alcanzable.
 2. **Trazabilidad** con los datos de campo y las tres vistas (D-26, D-30).
 3. **Incidencias desde la diferencia** de recepción, cuando campo permita una cantidad recibida distinta (D-18).
@@ -96,8 +97,8 @@ La migración `20261128_0010` (cuyes propios de administración) **no se ha apli
 
 ## Incoherencias abiertas
 
-- **Solicitudes de cuyes: el ADMIN opera en campo y solo «crear venta» está hecha** (faltan pago, PIN, conductor,
-  cancelar y revisar conteos). Se corrige con una etapa de acciones de ADMIN por la API de campo (P-12), que depende de las respuestas de
+- **Solicitudes de cuyes: el ADMIN opera en campo; ya están crear venta, asignar conductor y cancelar** (faltan pago, PIN
+  y revisar conteos). Se corrige con una etapa de acciones de ADMIN por la API de campo (P-12), que depende de las respuestas de
   campo en `guia-campo-despliegue-supabase.md`. Hasta entonces la pantalla de ventas es solo lectura.
 
 - El flujo local de cuyes (7 categorías, solicitud, disponibilidad, pago, autorización) no coincide con el de campo. Se

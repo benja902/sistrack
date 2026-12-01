@@ -43,8 +43,8 @@ pasar de una fuente a otra sin cambiar código.
 | Cuyes, paso 1: Inventario (saldos y Kardex) | **Hecho**: vistas `02_admin_read_cuyes_inventario.sql`, adaptador `cuyes_inventory.py`, pantallas de solo consulta |
 | Cuyes, paso 2: Ventas (órdenes, reserva, pago, despacho, entrega) | **Hecho**: vistas `03_admin_read_cuyes_ventas.sql`, adaptador `cuyes_sales.py`, pantallas de solo consulta |
 | Cuyes, paso 3: conteos físicos (esperado, observado, diferencia, estado) | **Hecho**: vistas `04_admin_read_cuyes_conteos.sql`, adaptador `cuyes_counts.py`, pestaña Conteos de solo consulta. Abrir incidencias desde las diferencias sigue pendiente (P-11) |
-| Cuyes, acción de ADMIN: **crear venta** | **Hecho** por la API de campo (`api_client.py`, `cuyes_sales_commands.py`), probada contra el Django real de campo (P-12) |
-| Cuyes, otras acciones de ADMIN (pago, conductor, cancelar, revisar conteos, PIN y comprobantes) | Pendiente, con el mismo cliente |
+| Cuyes, acciones de ADMIN: **crear venta, asignar conductor y cancelar** | **Hecho** por la API de campo (`api_client.py`, `cuyes_sales_commands.py`), probado contra el Django real de campo (P-12) |
+| Cuyes, otras acciones de ADMIN (revisar conteos, registrar pago, PIN y comprobantes) | Pendiente, con el mismo cliente |
 | Nota | Clasificación decidida (D-32: la de campo); flujo local congelado (D-33). Ver el plan más abajo |
 
 ## Plan para cuyes (decisiones D-32 y D-33)
@@ -151,10 +151,20 @@ Decisión P-12 y razones: [por-que-escribir-por-la-api-de-campo.md](por-que-escr
   administrador, porque campo no tiene lista de precios) y `GET /requests/cuyes/ventas/opciones` (centros con cuyes
   habilitados y puntos de venta, de las vistas `v_cuyes_centros_habilitados` y `v_cuyes_puntos_venta`). Campo valida, crea
   la orden en estado SOLICITADO, guarda su historial y avisa a los galponeros del centro. No reserva ni descuenta animales.
+- **Asignar conductor**: `POST /requests/cuyes/ventas/{id}/conductor` y `GET .../{id}/conductores` (cuentas con rol TRANSPORTE
+  vigente en el centro de la orden, vista `v_cuyes_conductores`). Campo solo lo permite en órdenes de punto de venta ya pagadas
+  (PAGADO o EN_PREPARACION) y avisa al conductor.
+- **Cancelar**: `POST /requests/cuyes/ventas/{id}/cancelar`. Campo libera la reserva y no cancela lo que ya salió (EN_RUTA,
+  EN_PUNTO, ENTREGADO). Si la venta ya estaba **pagada** exige explicar el tratamiento del pago y registra una revisión
+  financiera; sin esa explicación la rechaza (`PAYMENT_RESOLUTION_REQUIRED`).
+- **Versión de la orden**: todo comando salvo crear exige `expected_version` igual a la versión actual de la orden
+  (`v_cuyes_ventas.version`, columna agregada al final). La pantalla envía la versión que mostraba: si otra persona cambió la
+  orden entre tanto, campo responde `VERSION_CONFLICT` (409) y no se aplica nada. Así no se cancela ni se asigna sobre datos viejos.
 - Errores: sin `CAMPO_API_URL` responde 503; campo caído, 503; cuenta sin permiso o credenciales malas, 502; validación de
   campo, 422 con su mensaje.
 - Frontend: en `/solicitudes` el botón **Nueva venta** abre el formulario (cliente, centro, modalidad, punto, líneas y
-  motivo). Con `DATA_SOURCE=local` sigue el formulario anterior.
+  motivo). En el detalle de una venta aparecen **Asignar conductor** y **Cancelar venta** solo cuando campo los admite
+  según el estado. Con `DATA_SOURCE=local` sigue el flujo anterior.
 - **La cuenta de servicio no puede tener contraseña temporal**: campo bloquea con `PASSWORD_CHANGE_REQUIRED` a quien la
   tenga. Quien la cree debe cambiarla una vez (`POST /api/v1/auth/change-password`).
 - En Vercel cada arranque en frío vuelve a iniciar sesión; el límite de campo es de 5 intentos por usuario cada 5 minutos.
@@ -163,7 +173,7 @@ Decisión P-12 y razones: [por-que-escribir-por-la-api-de-campo.md](por-que-escr
 
 1. Con la copia local ya montada (ver arriba), preparar la cuenta de servicio y habilitar cuyes en los centros:
    `ADMIN_SERVICE_PASSWORD=<clave de 12+ caracteres> python <este-repo>/backend/sql/campo/seed_reference_admin_api.py <ruta-al-repo-de-campo>`
-2. Aplicar de nuevo `03_admin_read_cuyes_ventas.sql` (trae las dos vistas de opciones).
+2. Aplicar de nuevo `03_admin_read_cuyes_ventas.sql` (trae las vistas de opciones, la columna `version` y los conductores).
 3. Levantar el servidor de campo con las variables de su entorno de pruebas (`DEBUG=True`, `DATABASE_URL`, `SECRET_KEY`,
    `ALLOWED_HOSTS=localhost,127.0.0.1`): `python manage.py runserver 127.0.0.1:8765 --noreload`.
 4. Ejecutar la prueba real:
@@ -174,8 +184,8 @@ Decisión P-12 y razones: [por-que-escribir-por-la-api-de-campo.md](por-que-escr
    cd backend; .venv\Scripts\python.exe -m pytest tests/test_campo_api_client.py -q
    ```
 
-Sin esas variables esa prueba se omite y las 21 restantes (con un campo simulado) corren siempre. Esa prueba crea órdenes
-en la base local de pruebas; por eso las demás pruebas comparan por código y no por cantidad.
+Sin esas variables las pruebas reales se omiten y las demás (con un campo simulado) corren siempre. Esa prueba crea y cancela órdenes y asigna un conductor a
+`VTA-DEMO-003` en la base local de pruebas; por eso las demás pruebas comparan por código y no por cantidad, y se puede repetir.
 
 ## Conteos físicos de cuyes con `DATA_SOURCE=campo`
 
