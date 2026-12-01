@@ -214,6 +214,29 @@ contra la copia sirven contra la base real. La base real tiene datos (unas 2 600
 - Frontend: `/solicitudes` y `/solicitudes/:id` muestran las ventas de campo; `/solicitudes/nueva` redirige a la lista.
   Una venta de campo no abre incidencias ni mueve existencias desde administración.
 
+## Retomar el entorno local de pruebas (guía rápida)
+
+Nada de esto vive en el repositorio: son carpetas de la computadora de desarrollo, fuera de Git. Si faltan, se recrean con los
+pasos de «Probar contra el esquema real de campo».
+
+| Qué | Dónde (en la sesión del 2026-11-30) |
+| --- | --- |
+| Clon de campo (rama `main`) con su entorno virtual | `D:/sitrap_campo_ref` |
+| Clúster de PostgreSQL desechable, puerto `55440`, base `sitrap_ref` | `D:/sitrap_pg_ref` |
+| Volcado de esquema de la base real de campo, para comparar | `Descargas/sitrap_schema.sql` |
+
+Orden para dejarlo listo desde cero (cada script de siembra vive en `backend/sql/campo/`):
+
+1. Arrancar PostgreSQL: `pg_ctl -D D:/sitrap_pg_ref -o "-p 55440" -l D:/sitrap_pg_ref.log start`.
+2. En el clon de campo: `python manage.py migrate` y `python manage.py seed_milk_demo --confirm-demo --date 2026-10-01`.
+3. Sembrar, en este orden: `seed_reference_transfers.py`, `seed_reference_cuyes.py`, `seed_reference_ventas.py`,
+   `seed_reference_conteos.py` y `seed_reference_admin_api.py` (este último necesita `ADMIN_SERVICE_PASSWORD`).
+4. Aplicar las vistas con `psql`: `01`, `02`, `03` y `04` de `backend/sql/campo/`, en ese orden, y dar permiso de lectura a
+   `sitrack_admin_ro`.
+5. Para las pruebas de acciones de ADMIN, levantar `python manage.py runserver 127.0.0.1:8765 --noreload` en el clon de campo.
+
+Si PostgreSQL se cierra de forma inesperada, basta con volver a ejecutar el paso 1: los datos quedan en disco.
+
 ## Cómo se traduce una entrega de campo
 
 | Campo (`traslado`) | Administración (`DispatchRead`) |
